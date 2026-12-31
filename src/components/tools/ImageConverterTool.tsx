@@ -27,19 +27,23 @@ const FORMATS: { id: OutputFormat; label: string }[] = [
   { id: "ico", label: "ICO" },
 ];
 
-function getDefaultFormatForSlug(slug: string): OutputFormat {
-  if (slug === "png-to-jpg" || slug === "webp-to-jpg" || slug === "heic-to-jpg") {
-    return "jpeg";
-  }
-  if (slug === "jpg-to-webp") return "webp";
-  if (slug === "favicon-generator") return "ico";
-  return "png";
-}
+const DEDICATED_CONVERSION: Record<
+  string,
+  { format: OutputFormat; badge: string }
+> = {
+  "jpg-to-png": { format: "png", badge: "JPG → PNG" },
+  "png-to-jpg": { format: "jpeg", badge: "PNG → JPG" },
+  "webp-to-jpg": { format: "jpeg", badge: "WEBP → JPG" },
+  "webp-to-png": { format: "png", badge: "WEBP → PNG" },
+  "jpg-to-webp": { format: "webp", badge: "JPG / PNG → WEBP" },
+  "favicon-generator": { format: "ico", badge: "IMAGE → ICO FAVICON" },
+};
 
 export function ImageConverterTool({ tool }: { tool: ToolItem }) {
+  const dedicated = DEDICATED_CONVERSION[tool.slug];
   const [files, setFiles] = useState<File[]>([]);
-  const [format, setFormat] = useState<OutputFormat>(() =>
-    getDefaultFormatForSlug(tool.slug)
+  const [format, setFormat] = useState<OutputFormat>(
+    () => dedicated?.format ?? "png"
   );
   const [quality, setQuality] = useState(90);
   const [maxDim, setMaxDim] = useState<number>(0); // 0 = original
@@ -173,27 +177,38 @@ export function ImageConverterTool({ tool }: { tool: ToolItem }) {
       }
       optionsSlot={
         <div className="space-y-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[#2A2A2A]/70">
-              Output Format
-            </p>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {FORMATS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFormat(f.id)}
-                  className={`h-10 rounded-full border text-xs font-semibold transition-colors ${
-                    format === f.id
-                      ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
-                      : "border-[#2A2A2A]/12 bg-[#FCFCFC] text-[#2A2A2A]/80 hover:bg-[#F6F0E4]"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
+          {dedicated ? (
+            <div className="flex items-center justify-between rounded-2xl border border-[#39DA68]/50 bg-[#E6FAEC] px-4 py-3">
+              <span className="text-xs font-semibold text-[#1D5C30]">
+                Dedicated Conversion
+              </span>
+              <span className="rounded-full bg-[#39DA68] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.06em] text-[#142619]">
+                {dedicated.badge}
+              </span>
             </div>
-          </div>
+          ) : (
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[#2A2A2A]/70">
+                Output Format
+              </p>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {FORMATS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFormat(f.id)}
+                    className={`h-10 rounded-full border text-xs font-semibold transition-colors ${
+                      format === f.id
+                        ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                        : "border-[#2A2A2A]/12 bg-[#FCFCFC] text-[#2A2A2A]/80 hover:bg-[#F6F0E4]"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {(format === "jpeg" || format === "webp") && (
             <div>

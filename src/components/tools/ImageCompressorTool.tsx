@@ -25,12 +25,24 @@ type CompressMode = "quality" | "target-kb";
 type ResizeMode = "percent" | "exact";
 
 export function ImageCompressorTool({ tool }: { tool: ToolItem }) {
-  const [files, setFiles] = useState<File[]>([]);
-  const [compressMode, setCompressMode] = useState<CompressMode>("quality");
-  const [quality, setQuality] = useState(80);
-  const [targetKb, setTargetKb] = useState(150);
+  const isCompressPage = tool.slug === "image-compressor";
+  const isResizePage = tool.slug === "image-resizer";
+  const isCropPage = tool.slug === "image-cropper";
+  const isRotatePage = tool.slug === "image-rotator";
+  const isSlicePage = tool.slug === "image-grid-slicer";
+  const showAll =
+    !isCompressPage && !isResizePage && !isCropPage && !isRotatePage && !isSlicePage;
 
-  const [resizeMode, setResizeMode] = useState<ResizeMode>("percent");
+  const [files, setFiles] = useState<File[]>([]);
+  const [compressMode, setCompressMode] = useState<CompressMode>(
+    isCompressPage ? "target-kb" : "quality"
+  );
+  const [quality, setQuality] = useState(80);
+  const [targetKb, setTargetKb] = useState(100);
+
+  const [resizeMode, setResizeMode] = useState<ResizeMode>(
+    isResizePage ? "exact" : "percent"
+  );
   const [scalePct, setScalePct] = useState(100);
   const [exactW, setExactW] = useState(1080);
   const [exactH, setExactH] = useState(1080);
@@ -38,12 +50,14 @@ export function ImageCompressorTool({ tool }: { tool: ToolItem }) {
   const [rotateDeg, setRotateDeg] = useState(0);
   const [flipH, setFlipH] = useState(false);
   const [flipV, setFlipV] = useState(false);
-  const [cropRatio, setCropRatio] = useState<CropRatio>("original");
+  const [cropRatio, setCropRatio] = useState<CropRatio>(
+    isCropPage ? "1:1" : "original"
+  );
   const [format, setFormat] = useState<OutFormat>("jpeg");
 
   // Slicing / Grid Split
-  const [sliceRows, setSliceRows] = useState(1);
-  const [sliceCols, setSliceCols] = useState(1);
+  const [sliceRows, setSliceRows] = useState(isSlicePage ? 2 : 1);
+  const [sliceCols, setSliceCols] = useState(isSlicePage ? 2 : 1);
 
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
@@ -69,18 +83,30 @@ export function ImageCompressorTool({ tool }: { tool: ToolItem }) {
     kb: number
   ): Promise<Blob> => {
     const targetBytes = kb * 1024;
-    let low = 0.08;
-    let high = 0.96;
-    let best = await encodeWithQuality(canvas, mime, 0.75);
-    for (let i = 0; i < 6; i++) {
-      const mid = (low + high) / 2;
-      const attempt = await encodeWithQuality(canvas, mime, mid);
-      best = attempt;
-      if (attempt.size > targetBytes) {
-        high = mid;
-      } else {
-        low = mid;
+    let workingCanvas = canvas;
+    let best = await encodeWithQuality(workingCanvas, mime, 0.75);
+
+    for (let step = 0; step < 5; step++) {
+      let low = 0.06;
+      let high = 0.96;
+      for (let i = 0; i < 6; i++) {
+        const mid = (low + high) / 2;
+        const attempt = await encodeWithQuality(workingCanvas, mime, mid);
+        best = attempt;
+        if (attempt.size > targetBytes) {
+          high = mid;
+        } else {
+          low = mid;
+        }
       }
+      if (best.size <= targetBytes) break;
+      const nextCanvas = document.createElement("canvas");
+      nextCanvas.width = Math.max(16, Math.round(workingCanvas.width * 0.78));
+      nextCanvas.height = Math.max(16, Math.round(workingCanvas.height * 0.78));
+      const nctx = nextCanvas.getContext("2d");
+      if (!nctx) break;
+      nctx.drawImage(workingCanvas, 0, 0, nextCanvas.width, nextCanvas.height);
+      workingCanvas = nextCanvas;
     }
     return best;
   };
@@ -296,214 +322,245 @@ export function ImageCompressorTool({ tool }: { tool: ToolItem }) {
           </div>
 
           {/* Modern Compression Card */}
-          <div className="space-y-2.5 rounded-[18px] bg-[#F6F0E4]/55 p-3.5">
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => setCompressMode("quality")}
-                className={`h-8 rounded-full border text-[11px] font-semibold ${
-                  compressMode === "quality"
-                    ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
-                    : "border-[#2A2A2A]/12 bg-white"
-                }`}
-              >
-                By Quality %
-              </button>
-              <button
-                type="button"
-                onClick={() => setCompressMode("target-kb")}
-                className={`h-8 rounded-full border text-[11px] font-semibold ${
-                  compressMode === "target-kb"
-                    ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
-                    : "border-[#2A2A2A]/12 bg-white"
-                }`}
-              >
-                Target Size (KB)
-              </button>
-            </div>
+          {(showAll || isCompressPage || isResizePage) && (
+            <div className="space-y-2.5 rounded-[18px] bg-[#F6F0E4]/55 p-3.5">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCompressMode("target-kb")}
+                  className={`h-8 rounded-full border text-[11px] font-semibold ${
+                    compressMode === "target-kb"
+                      ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                      : "border-[#2A2A2A]/12 bg-white"
+                  }`}
+                >
+                  Target Size (KB)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCompressMode("quality")}
+                  className={`h-8 rounded-full border text-[11px] font-semibold ${
+                    compressMode === "quality"
+                      ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                      : "border-[#2A2A2A]/12 bg-white"
+                  }`}
+                >
+                  By Quality %
+                </button>
+              </div>
 
-            {compressMode === "quality" ? (
-              <div>
-                <div className="flex justify-between text-xs font-semibold text-[#2A2A2A]/75">
-                  <span>Quality</span>
-                  <span>{quality}%</span>
+              {compressMode === "quality" ? (
+                <div>
+                  <div className="flex justify-between text-xs font-semibold text-[#2A2A2A]/75">
+                    <span>Quality</span>
+                    <span>{quality}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={10}
+                    max={100}
+                    value={quality}
+                    onChange={(e) => setQuality(Number(e.target.value))}
+                    className="mt-1.5 w-full accent-[#39DA68]"
+                  />
                 </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  value={quality}
-                  onChange={(e) => setQuality(Number(e.target.value))}
-                  className="mt-1.5 w-full accent-[#39DA68]"
-                />
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-[#2A2A2A]/75">
-                  Max Size (KB)
-                </span>
-                <input
-                  type="number"
-                  min={10}
-                  max={5000}
-                  value={targetKb}
-                  onChange={(e) => setTargetKb(Number(e.target.value))}
-                  className="h-9 w-28 rounded-full border border-[#2A2A2A]/12 bg-white px-3 text-xs font-semibold"
-                />
-              </div>
-            )}
-          </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[20, 100, 150, 200, 300].map((kb) => (
+                      <button
+                        key={kb}
+                        type="button"
+                        onClick={() => setTargetKb(kb)}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                          targetKb === kb
+                            ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                            : "border-[#2A2A2A]/12 bg-white text-[#2A2A2A]/80"
+                        }`}
+                      >
+                        {kb} KB
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-semibold text-[#2A2A2A]/75">
+                      Custom Max Size (KB)
+                    </span>
+                    <input
+                      type="number"
+                      min={10}
+                      max={5000}
+                      value={targetKb}
+                      onChange={(e) => setTargetKb(Number(e.target.value))}
+                      className="h-9 w-28 rounded-full border border-[#2A2A2A]/12 bg-white px-3 text-xs font-semibold"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Modern Resize Card */}
-          <div className="space-y-2.5 rounded-[18px] bg-[#F6F0E4]/55 p-3.5">
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => setResizeMode("percent")}
-                className={`h-8 rounded-full border text-[11px] font-semibold ${
-                  resizeMode === "percent"
-                    ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
-                    : "border-[#2A2A2A]/12 bg-white"
-                }`}
-              >
-                Scale %
-              </button>
-              <button
-                type="button"
-                onClick={() => setResizeMode("exact")}
-                className={`h-8 rounded-full border text-[11px] font-semibold ${
-                  resizeMode === "exact"
-                    ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
-                    : "border-[#2A2A2A]/12 bg-white"
-                }`}
-              >
-                Exact Pixels
-              </button>
-            </div>
+          {(showAll || isResizePage) && (
+            <div className="space-y-2.5 rounded-[18px] bg-[#F6F0E4]/55 p-3.5">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setResizeMode("percent")}
+                  className={`h-8 rounded-full border text-[11px] font-semibold ${
+                    resizeMode === "percent"
+                      ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                      : "border-[#2A2A2A]/12 bg-white"
+                  }`}
+                >
+                  Scale %
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResizeMode("exact")}
+                  className={`h-8 rounded-full border text-[11px] font-semibold ${
+                    resizeMode === "exact"
+                      ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                      : "border-[#2A2A2A]/12 bg-white"
+                  }`}
+                >
+                  Exact Pixels
+                </button>
+              </div>
 
-            {resizeMode === "percent" ? (
-              <div>
-                <div className="flex justify-between text-xs font-semibold text-[#2A2A2A]/75">
-                  <span>Scale</span>
-                  <span>{scalePct}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  step={5}
-                  value={scalePct}
-                  onChange={(e) => setScalePct(Number(e.target.value))}
-                  className="mt-1.5 w-full accent-[#39DA68]"
-                />
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
+              {resizeMode === "percent" ? (
                 <div>
-                  <span className="text-[10px] text-[#2A2A2A]/60">Width (px)</span>
+                  <div className="flex justify-between text-xs font-semibold text-[#2A2A2A]/75">
+                    <span>Scale</span>
+                    <span>{scalePct}%</span>
+                  </div>
                   <input
-                    type="number"
-                    min={16}
-                    max={8000}
-                    value={exactW}
-                    onChange={(e) => setExactW(Number(e.target.value))}
-                    className="mt-0.5 h-8 w-full rounded-full border border-[#2A2A2A]/12 bg-white px-3 text-xs font-semibold"
+                    type="range"
+                    min={10}
+                    max={100}
+                    step={5}
+                    value={scalePct}
+                    onChange={(e) => setScalePct(Number(e.target.value))}
+                    className="mt-1.5 w-full accent-[#39DA68]"
                   />
                 </div>
-                <div>
-                  <span className="text-[10px] text-[#2A2A2A]/60">Height (px)</span>
-                  <input
-                    type="number"
-                    min={16}
-                    max={8000}
-                    value={exactH}
-                    onChange={(e) => setExactH(Number(e.target.value))}
-                    className="mt-0.5 h-8 w-full rounded-full border border-[#2A2A2A]/12 bg-white px-3 text-xs font-semibold"
-                  />
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-[10px] text-[#2A2A2A]/60">Width (px)</span>
+                    <input
+                      type="number"
+                      min={16}
+                      max={8000}
+                      value={exactW}
+                      onChange={(e) => setExactW(Number(e.target.value))}
+                      className="mt-0.5 h-8 w-full rounded-full border border-[#2A2A2A]/12 bg-white px-3 text-xs font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#2A2A2A]/60">Height (px)</span>
+                    <input
+                      type="number"
+                      min={16}
+                      max={8000}
+                      value={exactH}
+                      onChange={(e) => setExactH(Number(e.target.value))}
+                      className="mt-0.5 h-8 w-full rounded-full border border-[#2A2A2A]/12 bg-white px-3 text-xs font-semibold"
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           {/* Image Slicing / Grid Split */}
-          <div className="space-y-2 rounded-[18px] bg-[#F6F0E4]/55 p-3.5">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2A2A2A]/80">
-              <Grid className="h-3.5 w-3.5 text-[#1D5C30]" />
-              <span>Image Slicing (Split Grid)</span>
+          {(showAll || isSlicePage) && (
+            <div className="space-y-2 rounded-[18px] bg-[#F6F0E4]/55 p-3.5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2A2A2A]/80">
+                <Grid className="h-3.5 w-3.5 text-[#1D5C30]" />
+                <span>Image Slicing (Split Grid)</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "None", r: 1, c: 1 },
+                  { label: "2×2", r: 2, c: 2 },
+                  { label: "3×3", r: 3, c: 3 },
+                  { label: "1×3", r: 1, c: 3 },
+                  { label: "3×1", r: 3, c: 1 },
+                ].map((preset) => {
+                  const active = sliceRows === preset.r && sliceCols === preset.c;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setSliceRows(preset.r);
+                        setSliceCols(preset.c);
+                      }}
+                      className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
+                        active
+                          ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                          : "border-[#2A2A2A]/12 bg-white"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { label: "None", r: 1, c: 1 },
-                { label: "2×2", r: 2, c: 2 },
-                { label: "3×3", r: 3, c: 3 },
-                { label: "1×3", r: 1, c: 3 },
-                { label: "3×1", r: 3, c: 1 },
-              ].map((preset) => {
-                const active = sliceRows === preset.r && sliceCols === preset.c;
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => {
-                      setSliceRows(preset.r);
-                      setSliceCols(preset.c);
-                    }}
-                    className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
-                      active
-                        ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
-                        : "border-[#2A2A2A]/12 bg-white"
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          )}
 
           {/* Crop & Rotate */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(["original", "1:1", "4:3", "16:9"] as CropRatio[]).map((ratio) => (
-              <button
-                key={ratio}
-                type="button"
-                onClick={() => setCropRatio(ratio)}
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                  cropRatio === ratio
-                    ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
-                    : "border-[#2A2A2A]/12"
-                }`}
-              >
-                {ratio}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setRotateDeg((d) => (d + 90) % 360)}
-              className="inline-flex items-center gap-1 rounded-full border border-[#2A2A2A]/12 px-2.5 py-1 text-[11px] font-semibold"
-            >
-              <RotateCw className="h-3 w-3" />
-              {rotateDeg}°
-            </button>
-            <button
-              type="button"
-              onClick={() => setFlipH((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                flipH ? "border-[#39DA68] bg-[#E6FAEC]" : "border-[#2A2A2A]/12"
-              }`}
-            >
-              <FlipHorizontal className="h-3 w-3" />H
-            </button>
-            <button
-              type="button"
-              onClick={() => setFlipV((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                flipV ? "border-[#39DA68] bg-[#E6FAEC]" : "border-[#2A2A2A]/12"
-              }`}
-            >
-              <FlipVertical className="h-3 w-3" />V
-            </button>
-          </div>
+          {(showAll || isCropPage || isRotatePage) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(showAll || isCropPage) &&
+                (["original", "1:1", "4:3", "16:9"] as CropRatio[]).map((ratio) => (
+                  <button
+                    key={ratio}
+                    type="button"
+                    onClick={() => setCropRatio(ratio)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                      cropRatio === ratio
+                        ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                        : "border-[#2A2A2A]/12"
+                    }`}
+                  >
+                    {ratio}
+                  </button>
+                ))}
+              {(showAll || isRotatePage) && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setRotateDeg((d) => (d + 90) % 360)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#2A2A2A]/12 px-2.5 py-1 text-[11px] font-semibold"
+                  >
+                    <RotateCw className="h-3 w-3" />
+                    {rotateDeg}°
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFlipH((v) => !v)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                      flipH ? "border-[#39DA68] bg-[#E6FAEC]" : "border-[#2A2A2A]/12"
+                    }`}
+                  >
+                    <FlipHorizontal className="h-3 w-3" />H
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFlipV((v) => !v)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                      flipV ? "border-[#39DA68] bg-[#E6FAEC]" : "border-[#2A2A2A]/12"
+                    }`}
+                  >
+                    <FlipVertical className="h-3 w-3" />V
+                  </button>
+                </>
+              )}
+            </div>
+          )}
 
           {lastSummary && (
             <div className="rounded-[14px] bg-[#E6FAEC] px-3.5 py-2.5 text-xs font-semibold text-[#1D5C30]">

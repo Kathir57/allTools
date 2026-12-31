@@ -70,6 +70,7 @@ export function ToolNestLogo() {
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileExpanded, setMobileExpanded] = useState<NavKey | null>(null);
   const [activeMenu, setActiveMenu] = useState<NavKey | null>(null);
 
   const toolsByCategory = useMemo(() => {
@@ -113,24 +114,38 @@ export function Navbar() {
               <div
                 key={item.key}
                 onMouseEnter={() => setActiveMenu(item.key)}
-                className="relative py-2"
+                className={`relative my-2 inline-flex items-center rounded-full transition-colors ${
+                  isOpen
+                    ? "bg-[#E6FAEC] text-[#1D5C30]"
+                    : "text-[#2A2A2A]/75 hover:bg-[#F6F0E4]/70 hover:text-[#2A2A2A]"
+                }`}
               >
                 <Link
                   href={item.href}
                   onClick={() => setActiveMenu(null)}
-                  className={`inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors ${
-                    isOpen
-                      ? "bg-[#E6FAEC] text-[#1D5C30]"
-                      : "text-[#2A2A2A]/75 hover:bg-[#F6F0E4]/70 hover:text-[#2A2A2A]"
-                  }`}
+                  className="py-2 pl-3.5 pr-1 text-[11px] font-semibold uppercase tracking-[0.08em]"
                 >
-                  <span>{item.label}</span>
+                  {item.label}
+                </Link>
+                <button
+                  type="button"
+                  aria-label={`Toggle ${item.label} menu`}
+                  aria-expanded={isOpen}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setActiveMenu((prev) =>
+                      prev === item.key ? null : item.key
+                    );
+                  }}
+                  className="py-2 pl-1 pr-3 focus:outline-none"
+                >
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform duration-150 ${
                       isOpen ? "rotate-180 text-[#1D5C30]" : "opacity-60"
                     }`}
                   />
-                </Link>
+                </button>
               </div>
             );
           })}
@@ -281,18 +296,62 @@ export function Navbar() {
       )}
 
       {mobileOpen && (
-        <div className="border-t border-[#2A2A2A]/10 bg-[#FCFCFC] px-5 pb-6 pt-4 md:hidden">
-          <nav className="flex flex-col gap-3" aria-label="Mobile">
-            {NAV_LINKS.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className="rounded-2xl px-3 py-2.5 text-sm font-semibold text-[#2A2A2A] transition-colors hover:bg-[#F6E4CC]/60"
-              >
-                {item.label}
-              </Link>
-            ))}
+        <div className="max-h-[75vh] overflow-y-auto border-t border-[#2A2A2A]/10 bg-[#FCFCFC] px-5 pb-6 pt-4 md:hidden">
+          <nav className="flex flex-col gap-2" aria-label="Mobile">
+            {NAV_LINKS.map((item) => {
+              const isExpanded = mobileExpanded === item.key;
+              const catTools =
+                item.key !== "all" ? toolsByCategory[item.key] : [];
+              return (
+                <div key={item.label} className="rounded-2xl border border-[#2A2A2A]/8 bg-[#F6F0E4]/35">
+                  <div className="flex items-center justify-between px-3 py-2">
+                    <Link
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className="text-sm font-semibold text-[#2A2A2A]"
+                    >
+                      {item.label}
+                    </Link>
+                    {item.key !== "all" && (
+                      <button
+                        type="button"
+                        aria-label={`Expand ${item.label}`}
+                        onClick={() =>
+                          setMobileExpanded((prev) =>
+                            prev === item.key ? null : item.key
+                          )
+                        }
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#2A2A2A]"
+                      >
+                        <ChevronDown
+                          className={`h-4 w-4 transition-transform ${
+                            isExpanded ? "rotate-180 text-[#1D5C30]" : ""
+                          }`}
+                        />
+                      </button>
+                    )}
+                  </div>
+                  {isExpanded && catTools.length > 0 && (
+                    <div className="grid grid-cols-1 gap-1 border-t border-[#2A2A2A]/8 px-2 py-2">
+                      {catTools.map((tool) => {
+                        const Icon = getToolIcon(tool.slug, tool.category);
+                        return (
+                          <Link
+                            key={tool.slug}
+                            href={`/tools/${tool.slug}`}
+                            onClick={() => setMobileOpen(false)}
+                            className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#2A2A2A]/85 hover:bg-white"
+                          >
+                            <Icon className="h-3.5 w-3.5 text-[#1D5C30]" />
+                            <span>{tool.name}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             <Link
               href="/tools"
               onClick={() => setMobileOpen(false)}
