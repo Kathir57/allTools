@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { CATEGORY_META, TOOLS, type ToolCategory } from "@/lib/tools";
+import { getToolIcon } from "@/lib/tool-icons";
 
 type NavKey = "image" | "pdf" | "excel" | "print" | "all";
 
@@ -190,7 +191,7 @@ export function Navbar() {
 
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                   {activeCategoryTools.map((tool) => {
-                    const Icon = CATEGORY_ICON[tool.category];
+                    const Icon = getToolIcon(tool.slug, tool.category);
                     return (
                       <Link
                         key={tool.slug}

@@ -27,9 +27,20 @@ const FORMATS: { id: OutputFormat; label: string }[] = [
   { id: "ico", label: "ICO" },
 ];
 
+function getDefaultFormatForSlug(slug: string): OutputFormat {
+  if (slug === "png-to-jpg" || slug === "webp-to-jpg" || slug === "heic-to-jpg") {
+    return "jpeg";
+  }
+  if (slug === "jpg-to-webp") return "webp";
+  if (slug === "favicon-generator") return "ico";
+  return "png";
+}
+
 export function ImageConverterTool({ tool }: { tool: ToolItem }) {
   const [files, setFiles] = useState<File[]>([]);
-  const [format, setFormat] = useState<OutputFormat>("png");
+  const [format, setFormat] = useState<OutputFormat>(() =>
+    getDefaultFormatForSlug(tool.slug)
+  );
   const [quality, setQuality] = useState(90);
   const [maxDim, setMaxDim] = useState<number>(0); // 0 = original
   const [rotateDeg, setRotateDeg] = useState(0);

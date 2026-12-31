@@ -2,25 +2,9 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import {
-  ArrowUpRight,
-  Code2,
-  FileSpreadsheet,
-  FileText,
-  Image as ImageIcon,
-  Printer,
-  Type,
-} from "lucide-react";
-import type { ToolCategory, ToolItem } from "@/lib/tools";
-
-const CATEGORY_ICON: Record<ToolCategory, typeof ImageIcon> = {
-  image: ImageIcon,
-  pdf: FileText,
-  print: Printer,
-  excel: FileSpreadsheet,
-  text: Type,
-  dev: Code2,
-};
+import { ArrowUpRight } from "lucide-react";
+import type { ToolItem } from "@/lib/tools";
+import { getToolIcon } from "@/lib/tool-icons";
 
 export function ToolsGridAnimated({
   tools,
@@ -35,7 +19,7 @@ export function ToolsGridAnimated({
       className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3"
     >
       {tools.map((tool, idx) => {
-        const Icon = CATEGORY_ICON[tool.category];
+        const Icon = getToolIcon(tool.slug, tool.category);
         return (
           <motion.div
             key={tool.slug}
