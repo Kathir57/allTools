@@ -60,18 +60,41 @@ export async function fileToDrawableImage(file: File): Promise<{
 
   const url = URL.createObjectURL(targetBlob);
   const img = new Image();
-  await new Promise<void>((resolve, reject) => {
-    img.onload = () => resolve();
-    img.onerror = () => reject(new Error(`Could not decode image "${file.name}".`));
-    img.src = url;
-  });
-
-  return {
-    image: img,
-    width: img.naturalWidth,
-    height: img.naturalHeight,
-    revoke: () => URL.revokeObjectURL(url),
-  };
+  try {
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error(`Could not decode image "${file.name}".`));
+      img.src = url;
+    });
+    return {
+      image: img,
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+      revoke: () => URL.revokeObjectURL(url),
+    };
+  } catch {
+    URL.revokeObjectURL(url);
+    // Fallback via FileReader Data URL
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result));
+      fr.onerror = () => reject(new Error(`Could not decode image "${file.name}".`));
+      fr.readAsDataURL(targetBlob);
+    });
+    const fallbackImg = new Image();
+    await new Promise<void>((resolve, reject) => {
+      fallbackImg.onload = () => resolve();
+      fallbackImg.onerror = () =>
+        reject(new Error(`Could not decode image "${file.name}".`));
+      fallbackImg.src = dataUrl;
+    });
+    return {
+      image: fallbackImg,
+      width: fallbackImg.naturalWidth,
+      height: fallbackImg.naturalHeight,
+      revoke: () => {},
+    };
+  }
 }
 
 export async function canvasToBmpBlob(canvas: HTMLCanvasElement): Promise<Blob> {

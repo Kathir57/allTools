@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
@@ -25,7 +26,7 @@ export async function generateMetadata({
   };
 }
 
-export default async function ToolSlugPage({
+async function ToolSlugContent({
   params,
 }: {
   params: Promise<{ slug: string }>;
@@ -37,11 +38,27 @@ export default async function ToolSlugPage({
     notFound();
   }
 
+  return <ToolRenderer tool={tool} />;
+}
+
+export default function ToolSlugPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
   return (
     <div className="flex min-h-screen flex-col bg-[#FCFCFC] text-[#2A2A2A]">
       <Navbar />
       <main className="flex-1">
-        <ToolRenderer tool={tool} />
+        <Suspense
+          fallback={
+            <div className="mx-auto max-w-[1200px] px-5 py-14 text-sm text-[#2A2A2A]/60 sm:px-8">
+              Loading tool...
+            </div>
+          }
+        >
+          <ToolSlugContent params={params} />
+        </Suspense>
       </main>
       <Footer />
     </div>

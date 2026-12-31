@@ -53,8 +53,14 @@ function toMm(val: number, unit: Unit): number {
   return val;
 }
 
-export function PrintSizeMakerTool({ tool }: { tool: ToolItem }) {
-  const [files, setFiles] = useState<File[]>([]);
+export function PrintSizeMakerTool({
+  tool,
+  initialFiles,
+}: {
+  tool: ToolItem;
+  initialFiles?: File[];
+}) {
+  const [files, setFiles] = useState<File[]>(initialFiles ?? []);
   const [printMode, setPrintMode] = useState<PrintMode>("passport-grid");
   const [photoPreset, setPhotoPreset] = useState("us-passport");
   const [unit, setUnit] = useState<Unit>("in");
@@ -65,7 +71,7 @@ export function PrintSizeMakerTool({ tool }: { tool: ToolItem }) {
   const [orientation, setOrientation] = useState<Orientation>("portrait");
   const [marginMm, setMarginMm] = useState(8);
   const [gapMm, setGapMm] = useState(4);
-  const [cutLines, setCutLines] = useState(true);
+  const [cutLines, setCutLines] = useState(false);
   const [copiesLimit, setCopiesLimit] = useState(0);
 
   // Image placement & adjustment on paper

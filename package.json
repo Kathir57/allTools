@@ -12,6 +12,8 @@
     "@cantoo/pdf-lib": "^2.11.1",
     "@imgly/background-removal": "^1.7.0",
     "asn1js": "^4.1.0",
+    "better-sqlite3": "^13.2.0",
+    "docx-preview": "^0.4.1",
     "framer-motion": "^15.0.4",
     "heic2any": "^0.0.4",
     "jszip": "^3.10.2",
@@ -28,6 +30,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",

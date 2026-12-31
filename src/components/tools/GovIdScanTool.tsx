@@ -48,18 +48,32 @@ const GOV_PRESETS: GovPreset[] = [
   { id: "custom", label: "Custom Gov Parameters", wPx: 400, hPx: 400, maxKb: 100 },
 ];
 
-export function GovIdScanTool({ tool }: { tool: ToolItem }) {
+export function GovIdScanTool({
+  tool,
+  initialFrontFile,
+  initialBackFile,
+}: {
+  tool: ToolItem;
+  initialFrontFile?: File;
+  initialBackFile?: File;
+}) {
   const [mode, setMode] = useState<ToolMode>("id-front-back");
 
   // ID Card Front & Back files
-  const [frontFile, setFrontFile] = useState<File | null>(null);
-  const [backFile, setBackFile] = useState<File | null>(null);
+  const [frontFile, setFrontFile] = useState<File | null>(
+    initialFrontFile ?? null
+  );
+  const [backFile, setBackFile] = useState<File | null>(
+    initialBackFile ?? null
+  );
   const [frontRotate, setFrontRotate] = useState(0);
   const [backRotate, setBackRotate] = useState(0);
   const [idLayout, setIdLayout] = useState<IdLayout>("stacked");
   const [toneMode, setToneMode] = useState<ToneMode>("color");
 
   // Direct Edit Adjustments
+  const [autoAlign, setAutoAlign] = useState(true);
+  const [showBorder, setShowBorder] = useState(false);
   const [brightnessPct, setBrightnessPct] = useState(100);
   const [contrastPct, setContrastPct] = useState(105);
   const [zoomPct, setZoomPct] = useState(100);
@@ -271,15 +285,21 @@ export function GovIdScanTool({ tool }: { tool: ToolItem }) {
             const sh = Math.max(1, decoded.height * (1 - 2 * trimRatio));
 
             const swap = rot === 90 || rot === 270;
-            const effW = swap ? sh : sw;
-            const effH = swap ? sw : sh;
+            const autoRot =
+              autoAlign && rot === 0 && sh > sw ? 90 : rot;
+            const finalSwap = autoRot === 90 || autoRot === 270;
+            const effW = finalSwap ? sh : sw;
+            const effH = finalSwap ? sw : sh;
             const scale =
-              Math.min(cardW / effW, cardH / effH) * (zoomPct / 100);
+              (autoAlign
+                ? Math.max(cardW / effW, cardH / effH)
+                : Math.min(cardW / effW, cardH / effH)) *
+              (zoomPct / 100);
             const dw = sw * scale;
             const dh = sh * scale;
 
             ctx.translate(x + cardW / 2, y + cardH / 2);
-            ctx.rotate((rot * Math.PI) / 180);
+            ctx.rotate((autoRot * Math.PI) / 180);
             ctx.drawImage(decoded.image, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
           } finally {
             decoded.revoke();
@@ -294,9 +314,11 @@ export function GovIdScanTool({ tool }: { tool: ToolItem }) {
         }
         ctx.restore();
 
-        ctx.strokeStyle = "rgba(42,42,42,0.35)";
-        ctx.lineWidth = Math.max(1, scaleForPrint);
-        ctx.strokeRect(x, y, cardW, cardH);
+        if (showBorder) {
+          ctx.strokeStyle = "rgba(42,42,42,0.35)";
+          ctx.lineWidth = Math.max(1, scaleForPrint);
+          ctx.strokeRect(x, y, cardW, cardH);
+        }
       };
 
       if (idLayout === "stacked") {
@@ -376,6 +398,8 @@ export function GovIdScanTool({ tool }: { tool: ToolItem }) {
     toneMode,
     brightnessPct,
     contrastPct,
+    autoAlign,
+    showBorder,
     zoomPct,
     cropTrimPct,
     targetW,
@@ -735,6 +759,27 @@ export function GovIdScanTool({ tool }: { tool: ToolItem }) {
               >
                 B&amp;W Scan / Copy
               </button>
+            </div>
+
+            <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-semibold">
+              <label className="inline-flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={autoAlign}
+                  onChange={(e) => setAutoAlign(e.target.checked)}
+                  className="accent-[#39DA68]"
+                />
+                Auto-Align &amp; Fill Card
+              </label>
+              <label className="inline-flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={showBorder}
+                  onChange={(e) => setShowBorder(e.target.checked)}
+                  className="accent-[#39DA68]"
+                />
+                Show Card Border
+              </label>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
