@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   ChevronDown,
@@ -10,8 +11,10 @@ import {
   FileText,
   Image as ImageIcon,
   Menu,
+  Moon,
   Printer,
   ShieldCheck,
+  Sun,
   Type,
   X,
 } from "lucide-react";
@@ -172,7 +175,7 @@ const MENU_GROUPS: Record<Exclude<NavKey, "all">, MenuGroup[]> = {
 
 export function ToolNestLogo() {
   return (
-    <span className="inline-flex items-center gap-2.5">
+    <span className="inline-flex items-center gap-2.5 text-[#2A2A2A]">
       <svg
         width="28"
         height="28"
@@ -181,9 +184,9 @@ export function ToolNestLogo() {
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
       >
-        <rect x="2" y="7" width="8" height="14" rx="4" fill="#2A2A2A" />
-        <rect x="10" y="3" width="8" height="22" rx="4" fill="#2A2A2A" />
-        <rect x="18" y="7" width="8" height="14" rx="4" fill="#39DA68" />
+        <rect x="2" y="7" width="8" height="14" rx="4" fill="currentColor" />
+        <rect x="10" y="3" width="8" height="22" rx="4" fill="currentColor" />
+        <rect x="18" y="7" width="8" height="14" rx="4" fill="var(--tn-green)" />
       </svg>
       <span className="font-display text-[15px] font-extrabold tracking-[0.04em] text-[#2A2A2A]">
         TOOLNEST
@@ -193,9 +196,34 @@ export function ToolNestLogo() {
 }
 
 export function Navbar() {
+  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState<NavKey | null>(null);
   const [activeMenu, setActiveMenu] = useState<NavKey | null>(null);
+  const [theme, setTheme] = useState<"cream" | "midnight">("cream");
+
+  useEffect(() => {
+    const current =
+      document.documentElement.getAttribute("data-theme") === "midnight"
+        ? "midnight"
+        : "cream";
+    setTheme(current);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "midnight" ? "cream" : "midnight";
+    setTheme(next);
+    if (next === "midnight") {
+      document.documentElement.setAttribute("data-theme", "midnight");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    try {
+      localStorage.setItem("toolnest-theme", next);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const toolMap = useMemo(
     () => new Map(TOOLS.map((t) => [t.slug, t])),
@@ -232,17 +260,25 @@ export function Navbar() {
             <ToolNestLogo />
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+          <nav className="tn-nav-pill hidden items-center gap-1 md:flex" aria-label="Primary">
             {NAV_LINKS.map((item) => {
               const isOpen = activeMenu === item.key;
+              const isActiveRoute =
+                (item.key === "all" && pathname === "/tools") ||
+                (item.key === "image" && pathname?.includes("image")) ||
+                (item.key === "pdf" && pathname?.includes("pdf")) ||
+                (item.key === "excel" && pathname?.includes("xlsx")) ||
+                (item.key === "print" && pathname?.includes("print"));
               return (
                 <div
                   key={item.key}
                   onMouseEnter={() => setActiveMenu(item.key)}
                   className={`relative inline-flex items-center rounded-lg transition-colors ${
-                    isOpen
-                      ? "bg-[#E6FAEC] text-[#1D5C30]"
-                      : "text-[#2A2A2A]/80 hover:bg-[#F6F0E4]/75 hover:text-[#2A2A2A]"
+                    isActiveRoute && !isOpen
+                      ? "tn-nav-active"
+                      : isOpen
+                        ? "bg-[#E6FAEC] text-[#1D5C30]"
+                        : "text-[#2A2A2A]/80 hover:bg-[#F6F0E4]/75 hover:text-[#2A2A2A]"
                   }`}
                 >
                   <Link
@@ -278,6 +314,19 @@ export function Navbar() {
         </div>
 
         <div className="hidden items-center gap-2.5 md:flex">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === "midnight" ? "Switch to Cream theme" : "Switch to Midnight theme"}
+            aria-label={theme === "midnight" ? "Switch to Cream theme" : "Switch to Midnight theme"}
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#2A2A2A]/12 bg-[#FCFCFC] text-[#2A2A2A] transition-colors hover:border-[#39DA68] hover:bg-[#E6FAEC]"
+          >
+            {theme === "midnight" ? (
+              <Sun className="h-4 w-4 text-[#12E6A8]" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
           <Link
             href="/#how-it-works"
             title="100% Client-Side Privacy"
@@ -294,15 +343,29 @@ export function Navbar() {
           </Link>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          aria-expanded={mobileOpen}
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-[#2A2A2A]/12 text-[#2A2A2A] md:hidden"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "midnight" ? "Switch to Cream theme" : "Switch to Midnight theme"}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#2A2A2A]/12 text-[#2A2A2A]"
+          >
+            {theme === "midnight" ? (
+              <Sun className="h-4 w-4 text-[#12E6A8]" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-expanded={mobileOpen}
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#2A2A2A]/12 text-[#2A2A2A]"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Desktop / Tablet Mega-Menu (11zon-style grouped vertical columns) */}

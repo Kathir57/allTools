@@ -112,7 +112,8 @@ const SPRING_BOUNCE = {
 export function HeroSection() {
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-[#FCFCFC] via-[#FAF6EE] to-[#F6E4CC]/55 pt-14 pb-8 sm:pt-20">
-      <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
+      <div className="tn-midnight-horizon" aria-hidden="true" />
+      <div className="relative z-10 mx-auto max-w-[1280px] px-5 sm:px-8">
         <motion.div
           initial={{ opacity: 0, y: 24, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -120,7 +121,7 @@ export function HeroSection() {
           className="mx-auto max-w-5xl text-center"
         >
           <h1 className="font-display text-[48px] font-extrabold leading-[0.96] tracking-[-0.03em] text-[#2A2A2A] sm:text-[74px] lg:text-[96px]">
-            <span className="inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-3 sm:gap-x-6">
+            <span className="tn-hero-line-1 inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-3 sm:gap-x-6">
               <span>All Your</span>
               <motion.span
                 aria-hidden="true"
@@ -156,7 +157,7 @@ export function HeroSection() {
               </motion.span>
               <TypingWord />
             </span>
-            <span className="mt-2 block">One Place</span>
+            <span className="tn-hero-line-2 mt-2 block">One Place</span>
           </h1>
 
           <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-[#2A2A2A]/70 sm:text-lg">
