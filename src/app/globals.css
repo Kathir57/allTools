@@ -140,11 +140,9 @@ h1, h2, h3, h4, .font-display {
   color: #03101F !important;
 }
 
-/* Backgrounds across all pages */
-[data-theme="midnight"] .bg-\[\#FCFCFC\],
-[data-theme="midnight"] .bg-\[\#FCFCFC\]\/95,
-[data-theme="midnight"] .bg-\[\#FCFCFC\]\/90,
-[data-theme="midnight"] .bg-\[\#FCFCFC\]\/60 {
+/* Backgrounds across all pages (exact class prefix + all opacity variants) */
+[data-theme="midnight"] [class^="bg-[#FCFCFC]"]:not(.tn-preview-white),
+[data-theme="midnight"] [class*=" bg-[#FCFCFC]"]:not(.tn-preview-white) {
   background-color: var(--tn-bg) !important;
 }
 
@@ -153,24 +151,26 @@ h1, h2, h3, h4, .font-display {
   border-bottom-color: var(--tn-border) !important;
 }
 
-[data-theme="midnight"] .bg-\[\#FAF6EE\],
-[data-theme="midnight"] .bg-\[\#FAF6EE\]\/65,
-[data-theme="midnight"] .bg-\[\#F6F0E4\],
-[data-theme="midnight"] .bg-\[\#F6F0E4\]\/55,
-[data-theme="midnight"] .bg-\[\#F6F0E4\]\/50,
-[data-theme="midnight"] .bg-\[\#F6F0E4\]\/45,
-[data-theme="midnight"] .bg-\[\#F6F0E4\]\/35,
-[data-theme="midnight"] .bg-\[\#F6E4CC\],
-[data-theme="midnight"] .bg-\[\#F6E4CC\]\/75,
-[data-theme="midnight"] .bg-\[\#F6E4CC\]\/60,
-[data-theme="midnight"] .bg-\[\#F6E4CC\]\/55,
-[data-theme="midnight"] .bg-\[\#F6E4CC\]\/50 {
+[data-theme="midnight"] [class^="bg-[#FAF6EE]"],
+[data-theme="midnight"] [class*=" bg-[#FAF6EE]"],
+[data-theme="midnight"] [class^="bg-[#FAF4EA]"],
+[data-theme="midnight"] [class*=" bg-[#FAF4EA]"],
+[data-theme="midnight"] [class^="bg-[#F6F0E4]"],
+[data-theme="midnight"] [class*=" bg-[#F6F0E4]"],
+[data-theme="midnight"] [class^="bg-[#F6E4CC]"],
+[data-theme="midnight"] [class*=" bg-[#F6E4CC]"] {
   background-color: var(--tn-bg-alt) !important;
 }
 
-[data-theme="midnight"] .bg-gradient-to-b,
-[data-theme="midnight"] .bg-gradient-to-br,
-[data-theme="midnight"] .hover\:bg-gradient-to-b:hover {
+[data-theme="midnight"] [class*="hover:bg-[#F6F0E4]"]:hover,
+[data-theme="midnight"] [class*="hover:bg-[#F6E4CC]"]:hover,
+[data-theme="midnight"] [class*="hover:bg-[#FAF6EE]"]:hover {
+  background-color: rgba(18, 230, 168, 0.12) !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="midnight"] [class^="bg-gradient-to-"],
+[data-theme="midnight"] [class*=" bg-gradient-to-"] {
   background-image: linear-gradient(to bottom, #03101F, #061A2E) !important;
   --tw-gradient-from: #03101F !important;
   --tw-gradient-via: #061A2E !important;
