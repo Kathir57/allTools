@@ -39,6 +39,8 @@ function CopyBtn({ text }: { text: string }) {
 }
 
 export function MoreTextAndDevTools({ tool }: { tool: ToolItem }) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [mode, setMode] = useState("a");
   const [extraA, setExtraA] = useState("");
@@ -203,23 +205,26 @@ export function MoreTextAndDevTools({ tool }: { tool: ToolItem }) {
     return (
       <ToolShell
         tool={tool}
-        hasFiles={Boolean(extraA)}
-        isProcessing={false}
+        files={[]}
+        onAddFiles={() => {}}
+        onClear={() => {
+          setExtraA("");
+          setExtraB("");
+          setInput("");
+        }}
+        error={error}
+        onError={setError}
         progress={0}
-        error={null}
-        actionLabel="Download QR PNG"
+        isProcessing={false}
+        canProcess={Boolean(extraA)}
+        processLabel="Download QR PNG"
         onProcess={() => {
           if (!qrUrl) return;
           fetch(qrUrl)
             .then((r) => r.blob())
             .then((b) => downloadBlob(b, `${tool.slug}.png`));
         }}
-        onClear={() => {
-          setExtraA("");
-          setExtraB("");
-          setInput("");
-        }}
-        controlsSlot={
+        optionsSlot={
           <div className="space-y-3">
             <div>
               <label className="text-[11px] font-bold uppercase text-[#2A2A2A]/70">
@@ -291,35 +296,50 @@ export function MoreTextAndDevTools({ tool }: { tool: ToolItem }) {
     return (
       <ToolShell
         tool={tool}
-        accept={tool.accept}
-        acceptLabel={tool.acceptLabel}
-        maxSizeMB={tool.maxSizeMB}
-        hasFiles={Boolean(pdfMeta)}
-        isProcessing={false}
-        progress={0}
-        error={null}
-        actionLabel="Download JSON"
-        onFilesSelected={async (files) => {
-          const f = files[0];
+        files={files}
+        multiple={false}
+        onAddFiles={async (added) => {
+          const f = added[0];
           if (!f) return;
-          const doc = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true });
-          setPdfMeta({
-            "File Name": f.name,
-            "File Size": formatBytes(f.size),
-            "Page Count": String(doc.getPageCount()),
-            Title: doc.getTitle() || "—",
-            Author: doc.getAuthor() || "—",
-            Subject: doc.getSubject() || "—",
-            Creator: doc.getCreator() || "—",
-            Producer: doc.getProducer() || "—",
-            "Creation Date": doc.getCreationDate()?.toISOString() || "—",
-          });
+          setFiles([f]);
+          setError(null);
+          try {
+            const doc = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true });
+            setPdfMeta({
+              "File Name": f.name,
+              "File Size": formatBytes(f.size),
+              "Page Count": String(doc.getPageCount()),
+              Title: doc.getTitle() || "—",
+              Author: doc.getAuthor() || "—",
+              Subject: doc.getSubject() || "—",
+              Creator: doc.getCreator() || "—",
+              Producer: doc.getProducer() || "—",
+              "Creation Date": doc.getCreationDate()?.toISOString() || "—",
+            });
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "Could not read PDF metadata.");
+          }
         }}
+        onClear={() => {
+          setFiles([]);
+          setPdfMeta(null);
+          setError(null);
+        }}
+        error={error}
+        onError={setError}
+        progress={0}
+        isProcessing={false}
+        canProcess={Boolean(pdfMeta)}
+        processLabel="Download JSON"
         onProcess={() => {
           if (!pdfMeta) return;
           downloadBlob(new Blob([JSON.stringify(pdfMeta, null, 2)], { type: "application/json" }), "pdf-metadata.json");
         }}
-        onClear={() => setPdfMeta(null)}
+        optionsSlot={
+          <p className="text-xs text-[#2A2A2A]/70">
+            Upload a PDF to inspect its page count, title, author, creator, producer, and creation date locally.
+          </p>
+        }
         previewSlot={
           pdfMeta ? (
             <div className="divide-y divide-[#2A2A2A]/10 rounded-2xl border border-[#2A2A2A]/10 bg-white">
@@ -330,7 +350,9 @@ export function MoreTextAndDevTools({ tool }: { tool: ToolItem }) {
                 </div>
               ))}
             </div>
-          ) : undefined
+          ) : (
+            <p className="text-xs text-[#2A2A2A]/60">No PDF loaded yet.</p>
+          )
         }
       />
     );
@@ -344,12 +366,21 @@ export function MoreTextAndDevTools({ tool }: { tool: ToolItem }) {
     return (
       <ToolShell
         tool={tool}
-        hasFiles
-        isProcessing={false}
-        progress={0}
+        files={[]}
+        onAddFiles={() => {}}
+        onClear={() => setChmodBits([true, true, true, true, false, true, true, false, true])}
         error={null}
-        actionLabel={`Copy chmod ${octal}`}
+        onError={() => {}}
+        progress={0}
+        isProcessing={false}
+        canProcess
+        processLabel={`Copy chmod ${octal}`}
         onProcess={() => navigator.clipboard?.writeText(`chmod ${octal}`)}
+        optionsSlot={
+          <p className="text-xs text-[#2A2A2A]/70">
+            Toggle Read, Write, and Execute permissions for Owner, Group, and Public.
+          </p>
+        }
         previewSlot={
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
@@ -422,12 +453,24 @@ export function MoreTextAndDevTools({ tool }: { tool: ToolItem }) {
     return (
       <ToolShell
         tool={tool}
-        hasFiles
-        isProcessing={false}
-        progress={0}
+        files={[]}
+        onAddFiles={() => {}}
+        onClear={() => {
+          setExtraA("");
+          setExtraB("");
+        }}
         error={null}
-        actionLabel="Copy Result"
+        onError={() => {}}
+        progress={0}
+        isProcessing={false}
+        canProcess
+        processLabel="Copy Result"
         onProcess={() => navigator.clipboard?.writeText(resultText)}
+        optionsSlot={
+          <p className="text-xs text-[#2A2A2A]/70">
+            Enter your values in the panel to calculate instantly.
+          </p>
+        }
         previewSlot={
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -517,16 +560,27 @@ export function MoreTextAndDevTools({ tool }: { tool: ToolItem }) {
   return (
     <ToolShell
       tool={tool}
-      hasFiles={Boolean(input)}
-      isProcessing={false}
-      progress={0}
+      files={files}
+      onAddFiles={async (added) => {
+        const f = added[0];
+        if (!f) return;
+        setFiles([f]);
+        setInput(await f.text());
+      }}
+      onClear={() => {
+        setFiles([]);
+        setInput("");
+      }}
       error={null}
-      actionLabel="Download .TXT"
+      onError={() => {}}
+      progress={0}
+      isProcessing={false}
+      canProcess={Boolean(input)}
+      processLabel="Download .TXT"
       onProcess={() =>
         downloadBlob(new Blob([output], { type: "text/plain" }), `${tool.slug}.txt`)
       }
-      onClear={() => setInput("")}
-      controlsSlot={
+      optionsSlot={
         opts ? (
           <div className="flex flex-wrap gap-1.5">
             {opts.map((o) => (
@@ -544,7 +598,9 @@ export function MoreTextAndDevTools({ tool }: { tool: ToolItem }) {
               </button>
             ))}
           </div>
-        ) : undefined
+        ) : (
+          <p className="text-xs text-[#2A2A2A]/70">Paste or upload text to process instantly.</p>
+        )
       }
       previewSlot={
         <div className="grid gap-4 md:grid-cols-2">
