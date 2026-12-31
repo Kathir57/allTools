@@ -73,6 +73,8 @@ export function PrintSizeMakerTool({
   const [gapMm, setGapMm] = useState(4);
   const [cutLines, setCutLines] = useState(false);
   const [copiesLimit, setCopiesLimit] = useState(0);
+  const [customCols, setCustomCols] = useState(0); // 0 = Auto
+  const [dpi, setDpi] = useState(300);
 
   // Image placement & adjustment on paper
   const [fitMode, setFitMode] = useState<FitMode>("cover");
@@ -94,11 +96,11 @@ export function PrintSizeMakerTool({
   const paperWMm = orientation === "portrait" ? basePaper.wMm : basePaper.hMm;
   const paperHMm = orientation === "portrait" ? basePaper.hMm : basePaper.wMm;
 
-  const effectiveItemWMm =
+  const rawItemWMm =
     printMode === "full-page"
       ? Math.max(10, paperWMm - 2 * marginMm)
       : Math.max(5, toMm(itemW || 10, unit));
-  const effectiveItemHMm =
+  const rawItemHMm =
     printMode === "full-page"
       ? Math.max(10, paperHMm - 2 * marginMm)
       : Math.max(5, toMm(itemH || 10, unit));
@@ -106,19 +108,36 @@ export function PrintSizeMakerTool({
   const cols =
     printMode === "full-page"
       ? 1
+      : customCols > 0
+        ? customCols
+        : Math.max(
+            1,
+            Math.floor(
+              (paperWMm - 2 * marginMm + gapMm) / (rawItemWMm + gapMm) + 0.001
+            )
+          );
+
+  const maxSlotWMm =
+    printMode === "full-page"
+      ? rawItemWMm
       : Math.max(
-          1,
-          Math.floor(
-            (paperWMm - 2 * marginMm + gapMm) / (effectiveItemWMm + gapMm)
-          )
+          5,
+          (paperWMm - 2 * marginMm - Math.max(0, cols - 1) * gapMm) / cols
         );
+  const fitRatio =
+    customCols > 0 && rawItemWMm > maxSlotWMm ? maxSlotWMm / rawItemWMm : 1;
+
+  const effectiveItemWMm = rawItemWMm * fitRatio;
+  const effectiveItemHMm = rawItemHMm * fitRatio;
+
   const rows =
     printMode === "full-page"
       ? 1
       : Math.max(
           1,
           Math.floor(
-            (paperHMm - 2 * marginMm + gapMm) / (effectiveItemHMm + gapMm)
+            (paperHMm - 2 * marginMm + gapMm) / (effectiveItemHMm + gapMm) +
+              0.001
           )
         );
   const maxFit = cols * rows;
@@ -285,15 +304,18 @@ export function PrintSizeMakerTool({
     setProgress(20);
 
     try {
-      const baseName = `${stripExtension(files[0].name)}-300dpi-${basePaper.id}`;
+      const safeDpi = Math.min(1200, Math.max(72, Math.round(dpi || 300)));
+      const baseName = `${stripExtension(files[0].name)}-${safeDpi}dpi-${basePaper.id}`;
       if (exportFmt === "jpeg") {
         const sheetCanvas = document.createElement("canvas");
-        await drawSheetToCanvas(sheetCanvas, 300 / 25.4, 0);
+        await drawSheetToCanvas(sheetCanvas, safeDpi / 25.4, 0);
         setProgress(70);
         const jpgBlob = await new Promise<Blob>((resolve, reject) => {
           sheetCanvas.toBlob(
             (b) =>
-              b ? resolve(b) : reject(new Error("Failed to render 300 DPI sheet.")),
+              b
+                ? resolve(b)
+                : reject(new Error(`Failed to render ${safeDpi} DPI sheet.`)),
             "image/jpeg",
             0.95
           );
@@ -305,11 +327,13 @@ export function PrintSizeMakerTool({
         const ptPerMm = 72 / 25.4;
         for (let pIdx = 0; pIdx < totalPages; pIdx++) {
           const sheetCanvas = document.createElement("canvas");
-          await drawSheetToCanvas(sheetCanvas, 300 / 25.4, pIdx);
+          await drawSheetToCanvas(sheetCanvas, safeDpi / 25.4, pIdx);
           const jpgBlob = await new Promise<Blob>((resolve, reject) => {
             sheetCanvas.toBlob(
               (b) =>
-                b ? resolve(b) : reject(new Error("Failed to render 300 DPI sheet.")),
+                b
+                  ? resolve(b)
+                  : reject(new Error(`Failed to render ${safeDpi} DPI sheet.`)),
               "image/jpeg",
               0.95
             );
@@ -347,8 +371,9 @@ export function PrintSizeMakerTool({
     setIsProcessing(true);
     setError(null);
     try {
+      const safeDpi = Math.min(1200, Math.max(72, Math.round(dpi || 300)));
       const sheetCanvas = document.createElement("canvas");
-      await drawSheetToCanvas(sheetCanvas, 300 / 25.4);
+      await drawSheetToCanvas(sheetCanvas, safeDpi / 25.4);
       const dataUrl = sheetCanvas.toDataURL("image/jpeg", 0.95);
 
       const printWindow = window.open("", "_blank", "width=900,height=700");
@@ -723,6 +748,74 @@ export function PrintSizeMakerTool({
             </div>
           )}
 
+          {printMode !== "full-page" && (
+            <div className="space-y-2 rounded-2xl border border-[#2A2A2A]/8 bg-[#F6F0E4]/45 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#2A2A2A]/70">
+                  Photos Across (Horizontal)
+                </span>
+                <span className="text-[11px] font-semibold text-[#1D5C30]">
+                  {cols} across × {rows} down
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[0, 2, 3, 4, 5, 6].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setCustomCols(n)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                      customCols === n
+                        ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                        : "border-[#2A2A2A]/12 bg-white text-[#2A2A2A]/75"
+                    }`}
+                  >
+                    {n === 0 ? "Auto" : `${n} Photos`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* DPI Depth Customize */}
+          <div className="space-y-2 rounded-2xl border border-[#2A2A2A]/8 bg-[#F6F0E4]/45 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#2A2A2A]/70">
+                Print DPI Depth
+              </span>
+              <span className="text-[11px] font-semibold text-[#1D5C30]">
+                {dpi} DPI
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[150, 300, 600].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setDpi(preset)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                    dpi === preset
+                      ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                      : "border-[#2A2A2A]/12 bg-white text-[#2A2A2A]/75"
+                  }`}
+                >
+                  {preset} DPI
+                </button>
+              ))}
+              <input
+                type="number"
+                min={72}
+                max={1200}
+                value={dpi}
+                onChange={(e) =>
+                  setDpi(Math.min(1200, Math.max(72, Number(e.target.value) || 300)))
+                }
+                aria-label="Custom DPI"
+                className="h-7 w-20 rounded-full border border-[#2A2A2A]/12 bg-white px-2.5 text-center text-xs font-semibold"
+              />
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="text-[11px] font-semibold text-[#2A2A2A]/65">
@@ -768,6 +861,74 @@ export function PrintSizeMakerTool({
           </div>
 
           {/* Direct Print + Export Format */}
+          {printMode !== "full-page" && (
+            <div className="space-y-2 rounded-2xl border border-[#2A2A2A]/8 bg-[#F6F0E4]/45 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#2A2A2A]/70">
+                  Photos Across (Horizontal)
+                </span>
+                <span className="text-[11px] font-semibold text-[#1D5C30]">
+                  {cols} across × {rows} down
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[0, 2, 3, 4, 5, 6].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setCustomCols(n)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                      customCols === n
+                        ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                        : "border-[#2A2A2A]/12 bg-white text-[#2A2A2A]/75"
+                    }`}
+                  >
+                    {n === 0 ? "Auto" : `${n} Photos`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* DPI Depth Customize */}
+          <div className="space-y-2 rounded-2xl border border-[#2A2A2A]/8 bg-[#F6F0E4]/45 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#2A2A2A]/70">
+                Print DPI Depth
+              </span>
+              <span className="text-[11px] font-semibold text-[#1D5C30]">
+                {dpi} DPI
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[150, 300, 600].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setDpi(preset)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                    dpi === preset
+                      ? "border-[#39DA68] bg-[#E6FAEC] text-[#1D5C30]"
+                      : "border-[#2A2A2A]/12 bg-white text-[#2A2A2A]/75"
+                  }`}
+                >
+                  {preset} DPI
+                </button>
+              ))}
+              <input
+                type="number"
+                min={72}
+                max={1200}
+                value={dpi}
+                onChange={(e) =>
+                  setDpi(Math.min(1200, Math.max(72, Number(e.target.value) || 300)))
+                }
+                aria-label="Custom DPI"
+                className="h-7 w-20 rounded-full border border-[#2A2A2A]/12 bg-white px-2.5 text-center text-xs font-semibold"
+              />
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -778,7 +939,7 @@ export function PrintSizeMakerTool({
                   : "border-[#2A2A2A]/12"
               }`}
             >
-              PDF (300 DPI)
+              PDF ({dpi} DPI)
             </button>
             <button
               type="button"
@@ -789,7 +950,7 @@ export function PrintSizeMakerTool({
                   : "border-[#2A2A2A]/12"
               }`}
             >
-              JPG (300 DPI)
+              JPG ({dpi} DPI)
             </button>
           </div>
 
@@ -812,7 +973,7 @@ export function PrintSizeMakerTool({
               className="max-h-[380px] w-auto rounded-lg border border-[#2A2A2A]/15 bg-white"
             />
             <p className="mt-2.5 text-xs text-[#2A2A2A]/65">
-              Live 300 DPI sheet · {basePaper.label} ({orientation}) ·{" "}
+              Live {dpi} DPI sheet · {basePaper.label} ({orientation}) ·{" "}
               {totalCopies} {totalCopies === 1 ? "copy" : "copies"}
             </p>
           </div>
