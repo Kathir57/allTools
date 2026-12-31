@@ -248,7 +248,7 @@ export function Navbar() {
                   <Link
                     href={item.href}
                     onClick={() => setActiveMenu(null)}
-                    className="py-2 pl-3 pr-1 text-[13px] font-semibold"
+                    className="py-2 pl-3.5 pr-1 text-[15px] font-semibold"
                   >
                     {item.label}
                   </Link>
@@ -263,10 +263,10 @@ export function Navbar() {
                         prev === item.key ? null : item.key
                       );
                     }}
-                    className="py-2 pl-0.5 pr-2.5 focus:outline-none"
+                    className="py-2 pl-1 pr-3 focus:outline-none"
                   >
                     <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      className={`h-4 w-4 transition-transform duration-150 ${
                         isOpen ? "rotate-180 text-[#1D5C30]" : "opacity-65"
                       }`}
                     />
@@ -321,10 +321,10 @@ export function Navbar() {
               >
                 {MENU_GROUPS[activeMenu].map((group) => (
                   <div key={group.heading}>
-                    <div className="mb-3 text-[11px] font-bold uppercase tracking-[0.08em] text-[#2A2A2A]/55">
+                    <div className="mb-3.5 text-xs font-bold uppercase tracking-[0.08em] text-[#2A2A2A]/60">
                       {group.heading}
                     </div>
-                    <ul className="space-y-1.5">
+                    <ul className="space-y-2">
                       {group.slugs.map((slug) => {
                         const tool = toolMap.get(slug);
                         if (!tool) return null;
@@ -334,10 +334,10 @@ export function Navbar() {
                             <Link
                               href={`/tools/${tool.slug}`}
                               onClick={() => setActiveMenu(null)}
-                              className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-[#2A2A2A]/85 transition-colors hover:bg-[#F6F0E4]/80 hover:text-[#2A2A2A]"
+                              className="group flex items-center gap-3 rounded-xl px-2.5 py-2 text-[15px] font-medium text-[#2A2A2A]/90 transition-colors hover:bg-[#F6F0E4]/80 hover:text-[#2A2A2A]"
                             >
-                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#E6FAEC] text-[#1D5C30] transition-colors group-hover:bg-[#39DA68] group-hover:text-[#142619]">
-                                <Icon className="h-3.5 w-3.5" />
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E6FAEC] text-[#1D5C30] transition-colors group-hover:bg-[#39DA68] group-hover:text-[#142619]">
+                                <Icon className="h-[18px] w-[18px]" />
                               </span>
                               <span className="truncate">{tool.name}</span>
                             </Link>
@@ -374,12 +374,12 @@ export function Navbar() {
                         <Link
                           href={`/tools?category=${cat}`}
                           onClick={() => setActiveMenu(null)}
-                          className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#2A2A2A]/60 hover:text-[#1D5C30]"
+                          className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.08em] text-[#2A2A2A]/65 hover:text-[#1D5C30]"
                         >
-                          <Icon className="h-3.5 w-3.5 text-[#1D5C30]" />
+                          <Icon className="h-4 w-4 text-[#1D5C30]" />
                           <span>{CATEGORY_META[cat].label}</span>
                         </Link>
-                        <ul className="space-y-1">
+                        <ul className="space-y-1.5">
                           {visible.map((tool) => {
                             const TIcon = getToolIcon(tool.slug, tool.category);
                             return (
@@ -387,9 +387,9 @@ export function Navbar() {
                                 <Link
                                   href={`/tools/${tool.slug}`}
                                   onClick={() => setActiveMenu(null)}
-                                  className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-xs font-medium text-[#2A2A2A]/85 transition-colors hover:bg-[#F6F0E4]/80 hover:text-[#2A2A2A]"
+                                  className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-[#2A2A2A]/90 transition-colors hover:bg-[#F6F0E4]/80 hover:text-[#2A2A2A]"
                                 >
-                                  <TIcon className="h-3.5 w-3.5 shrink-0 text-[#1D5C30]" />
+                                  <TIcon className="h-4 w-4 shrink-0 text-[#1D5C30]" />
                                   <span className="truncate">{tool.shortName}</span>
                                 </Link>
                               </li>
