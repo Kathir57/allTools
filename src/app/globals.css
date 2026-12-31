@@ -168,8 +168,18 @@ h1, h2, h3, h4, .font-display {
   background-color: var(--tn-bg-alt) !important;
 }
 
-[data-theme="midnight"] section.bg-gradient-to-b {
+[data-theme="midnight"] .bg-gradient-to-b,
+[data-theme="midnight"] .bg-gradient-to-br,
+[data-theme="midnight"] .hover\:bg-gradient-to-b:hover {
   background-image: linear-gradient(to bottom, #03101F, #061A2E) !important;
+  --tw-gradient-from: #03101F !important;
+  --tw-gradient-via: #061A2E !important;
+  --tw-gradient-to: #03101F !important;
+}
+
+[data-theme="midnight"] main,
+[data-theme="midnight"] .min-h-screen {
+  background-color: var(--tn-bg) !important;
 }
 
 /* Cards & Glass Hover Glow */
@@ -193,7 +203,7 @@ h1, h2, h3, h4, .font-display {
 [data-theme="midnight"] h2,
 [data-theme="midnight"] h3,
 [data-theme="midnight"] h4 {
-  color: var(--tn-heading);
+  color: var(--tn-heading) !important;
 }
 
 [data-theme="midnight"] .text-\[\#2A2A2A\] {
