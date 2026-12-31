@@ -1,6 +1,8 @@
 import os from "node:os";
 import { NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const ifaces = os.networkInterfaces();
   const candidates: { name: string; ip: string; isWifi: boolean }[] = [];

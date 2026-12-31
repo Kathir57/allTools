@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import QRCode from "qrcode";
 import {
   AlertTriangle,
   Check,
@@ -81,7 +82,10 @@ export default function AdminDashboardPage() {
   const printSizeTool = getToolBySlug("print-size-maker");
   const govIdTool = getToolBySlug("gov-id-scan-maker");
 
-  const uploadUrl = `http://${selectedIp}:${port}/upload`;
+  const [publicOrigin, setPublicOrigin] = useState<string | null>(null);
+  const uploadUrl = publicOrigin
+    ? `${publicOrigin}/upload`
+    : `http://${selectedIp}:${port}/upload`;
 
   const fetchOrders = useCallback(async () => {
     const res = await fetch("/api/qr-print/admin/orders", {
@@ -94,6 +98,11 @@ export default function AdminDashboardPage() {
   }, []);
 
   useEffect(() => {
+    const host = window.location.hostname;
+    if (host && host !== "localhost" && host !== "127.0.0.1") {
+      setPublicOrigin(window.location.origin);
+    }
+
     fetch("/api/qr-print/admin/network", { cache: "no-store" })
       .then((r) => r.json())
       .then((data: { port: number; interfaces: NetInterface[] }) => {
@@ -114,13 +123,19 @@ export default function AdminDashboardPage() {
   }, []);
 
   useEffect(() => {
-    import("qrcode").then((QRCode) => {
-      QRCode.toDataURL(uploadUrl, {
-        width: 360,
-        margin: 2,
-        color: { dark: "#2A2A2A", light: "#FFFFFF" },
-      }).then(setQrDataUrl);
-    });
+    let active = true;
+    QRCode.toDataURL(uploadUrl, {
+      width: 360,
+      margin: 2,
+      color: { dark: "#2A2A2A", light: "#FFFFFF" },
+    })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [uploadUrl]);
 
   // Live SSE stream for new orders
@@ -342,7 +357,7 @@ export default function AdminDashboardPage() {
                 <span>Shop Wi-Fi Upload QR</span>
               </div>
 
-              {interfaces.length > 1 && (
+              {!publicOrigin && interfaces.length > 1 && (
                 <div className="mt-3">
                   <label className="text-[11px] font-semibold text-[#2A2A2A]/65">
                     Select Network Adapter
