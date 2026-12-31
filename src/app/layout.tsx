@@ -23,12 +23,13 @@ export const metadata: Metadata = {
     "Convert, compress, resize, edit PDFs, make 300 DPI print sheets, and extract Excel tables right in your browser. No login, no uploads, 100% private.",
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('toolnest-theme');if(t==='midnight'){document.documentElement.setAttribute('data-theme','midnight');}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('toolnest-theme');if(t==='cream'){document.documentElement.removeAttribute('data-theme');}else{document.documentElement.setAttribute('data-theme','midnight');}}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      data-theme="midnight"
       suppressHydrationWarning
       className={`${bricolage.variable} ${inter.variable} h-full antialiased`}
     >

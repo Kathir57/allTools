@@ -200,7 +200,7 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState<NavKey | null>(null);
   const [activeMenu, setActiveMenu] = useState<NavKey | null>(null);
-  const [theme, setTheme] = useState<"cream" | "midnight">("cream");
+  const [theme, setTheme] = useState<"cream" | "midnight">("midnight");
 
   useEffect(() => {
     const current =
