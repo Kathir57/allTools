@@ -21,6 +21,7 @@ import {
   downloadBlob,
   getPdfDocumentOptions,
   loadPdfJs,
+  removeSignaturePaperBackground,
   stripExtension,
 } from "@/lib/file-helpers";
 
@@ -84,18 +85,7 @@ async function processAssetImage(item: {
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
 
       if (item.removeBg) {
-        const imgData = ctx.getImageData(0, 0, sw, sh);
-        const d = imgData.data;
-        const thr = item.bgThreshold;
-        for (let i = 0; i < d.length; i += 4) {
-          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          if (lum >= thr) {
-            d[i + 3] = 0;
-          } else if (lum >= thr - 35) {
-            d[i + 3] = Math.round(d[i + 3] * ((thr - lum) / 35));
-          }
-        }
-        ctx.putImageData(imgData, 0, 0);
+        removeSignaturePaperBackground(ctx, sw, sh, item.bgThreshold);
       }
       resolve(canvas.toDataURL("image/png"));
     };
@@ -241,7 +231,7 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
         cropY: 0,
         cropRatio: "original",
         removeBg: kind === "signature",
-        bgThreshold: 215,
+        bgThreshold: 65,
       };
       const processedDataUrl = await processAssetImage(base);
       const fullItem: PanPlacedItem = { ...base, processedDataUrl };
@@ -602,13 +592,13 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
                 {selectedItem.removeBg && (
                   <div>
                     <div className="flex justify-between text-[10px] font-semibold">
-                      <span>Paper Threshold</span>
-                      <span>{selectedItem.bgThreshold}</span>
+                      <span>Cleanup Sensitivity</span>
+                      <span>{selectedItem.bgThreshold}%</span>
                     </div>
                     <input
                       type="range"
-                      min={140}
-                      max={248}
+                      min={10}
+                      max={95}
                       value={selectedItem.bgThreshold}
                       onChange={(e) =>
                         updateSelectedItem({ bgThreshold: Number(e.target.value) })

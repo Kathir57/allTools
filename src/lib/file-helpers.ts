@@ -197,6 +197,94 @@ export function getPdfDocumentOptions(data: ArrayBuffer | Uint8Array) {
 }
 
 /**
+ * Adaptive local-paper background removal for scanned or phone-camera signatures.
+ * Estimates local paper brightness across a 16x16 grid so shaded/gray paper
+ * becomes 100% transparent while preserving crisp pen ink.
+ */
+export function removeSignaturePaperBackground(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  sensitivity = 65
+) {
+  const imgData = ctx.getImageData(0, 0, width, height);
+  const d = imgData.data;
+
+  const grid = 16;
+  const cellW = Math.max(1, Math.ceil(width / grid));
+  const cellH = Math.max(1, Math.ceil(height / grid));
+  const paperMap = new Float32Array(grid * grid);
+
+  for (let gy = 0; gy < grid; gy++) {
+    for (let gx = 0; gx < grid; gx++) {
+      const x0 = gx * cellW;
+      const y0 = gy * cellH;
+      const x1 = Math.min(width, x0 + cellW);
+      const y1 = Math.min(height, y0 + cellH);
+      const lums: number[] = [];
+      const stepX = Math.max(1, Math.floor((x1 - x0) / 8));
+      const stepY = Math.max(1, Math.floor((y1 - y0) / 8));
+      for (let y = y0; y < y1; y += stepY) {
+        for (let x = x0; x < x1; x += stepX) {
+          const idx = (y * width + x) * 4;
+          lums.push(0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2]);
+        }
+      }
+      lums.sort((a, b) => a - b);
+      paperMap[gy * grid + gx] =
+        lums.length > 0 ? lums[Math.floor(lums.length * 0.82)] : 240;
+    }
+  }
+
+  // Smooth local paper map with 3x3 average
+  const smoothMap = new Float32Array(grid * grid);
+  for (let gy = 0; gy < grid; gy++) {
+    for (let gx = 0; gx < grid; gx++) {
+      let sum = 0;
+      let cnt = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const ny = gy + dy;
+          const nx = gx + dx;
+          if (ny >= 0 && ny < grid && nx >= 0 && nx < grid) {
+            sum += paperMap[ny * grid + nx];
+            cnt++;
+          }
+        }
+      }
+      smoothMap[gy * grid + gx] = sum / Math.max(1, cnt);
+    }
+  }
+
+  // Higher sensitivity -> smaller cutoff -> removes more background
+  const cutoff = Math.max(10, 62 - sensitivity * 0.52);
+  const feather = 16;
+
+  for (let y = 0; y < height; y++) {
+    const gy = Math.min(grid - 1, Math.floor(y / cellH));
+    for (let x = 0; x < width; x++) {
+      const gx = Math.min(grid - 1, Math.floor(x / cellW));
+      const localPaper = smoothMap[gy * grid + gx];
+      const idx = (y * width + x) * 4;
+      const r = d[idx];
+      const g = d[idx + 1];
+      const b = d[idx + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const diff = localPaper - lum;
+
+      if (diff <= cutoff) {
+        d[idx + 3] = 0;
+      } else if (diff < cutoff + feather) {
+        const t = (diff - cutoff) / feather;
+        d[idx + 3] = Math.round(d[idx + 3] * t);
+      }
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+}
+
+/**
  * Encodes a canvas first frame into a valid single-frame GIF89a Blob
  * using a 6x6x6 RGB color cube (216 colors) and uncompressed LZW blocks.
  */

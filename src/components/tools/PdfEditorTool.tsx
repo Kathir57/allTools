@@ -30,6 +30,7 @@ import {
   downloadBlob,
   getPdfDocumentOptions,
   loadPdfJs,
+  removeSignaturePaperBackground,
   stripExtension,
 } from "@/lib/file-helpers";
 
@@ -155,7 +156,7 @@ function rgbToHex(r: number, g: number, b: number): string {
 
 async function removeSignatureBackground(
   dataUrl: string,
-  threshold = 215
+  sensitivity = 65
 ): Promise<string> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -166,21 +167,7 @@ async function removeSignatureBackground(
       const ctx = canvas.getContext("2d");
       if (!ctx) return resolve(dataUrl);
       ctx.drawImage(img, 0, 0);
-      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const d = imgData.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const r = d[i];
-        const g = d[i + 1];
-        const b = d[i + 2];
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        if (lum >= threshold) {
-          d[i + 3] = 0;
-        } else if (lum >= threshold - 35) {
-          const factor = (threshold - lum) / 35;
-          d[i + 3] = Math.round(d[i + 3] * factor);
-        }
-      }
-      ctx.putImageData(imgData, 0, 0);
+      removeSignaturePaperBackground(ctx, canvas.width, canvas.height, sensitivity);
       resolve(canvas.toDataURL("image/png"));
     };
     img.onerror = () => resolve(dataUrl);
@@ -300,7 +287,7 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
   const [sigDataUrl, setSigDataUrl] = useState<string | null>(null);
   const [rawSigUploadUrl, setRawSigUploadUrl] = useState<string | null>(null);
   const [sigAutoRemoveBg, setSigAutoRemoveBg] = useState(true);
-  const [sigThreshold, setSigThreshold] = useState(215);
+  const [sigThreshold, setSigThreshold] = useState(65);
 
   // Document options
   const [watermark, setWatermark] = useState("");
@@ -1397,12 +1384,12 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
                 <div>
                   <div className="flex justify-between text-[10px] font-semibold">
                     <span>Paper Cleanup Sensitivity</span>
-                    <span>{sigThreshold}</span>
+                    <span>{sigThreshold}%</span>
                   </div>
                   <input
                     type="range"
-                    min={140}
-                    max={248}
+                    min={10}
+                    max={95}
                     value={sigThreshold}
                     onChange={async (e) => {
                       const val = Number(e.target.value);
