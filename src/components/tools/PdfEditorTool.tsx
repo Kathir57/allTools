@@ -10,6 +10,7 @@ import {
   Highlighter,
   ImagePlus,
   Layers,
+  Loader2,
   Maximize2,
   Minimize2,
   MousePointer,
@@ -297,12 +298,15 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isRenderingPdf, setIsRenderingPdf] = useState(false);
 
   const loadPageAndText = async (
     file: File,
     pageNum: number,
     existingSpans?: PdfTextSpan[]
   ) => {
+    setIsRenderingPdf(true);
+    try {
     const pdfjs = await loadPdfJs();
     const doc = await pdfjs.getDocument(
       getPdfDocumentOptions(await file.arrayBuffer())
@@ -420,6 +424,9 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
       });
 
       setPdfSpans((prev) => [...prev, ...extracted]);
+    }
+    } finally {
+      setIsRenderingPdf(false);
     }
   };
 
@@ -1501,7 +1508,13 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
         </div>
       }
       previewSlot={
-        !pagePreviewUrl ? (
+        isRenderingPdf && !pagePreviewUrl ? (
+          <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-[18px] bg-[#0B2035]/80 text-sm text-[#9FB0C3]">
+            <Loader2 className="h-8 w-8 animate-spin text-[#12E6A8]" />
+            <span className="font-semibold text-white">Rendering PDF Studio...</span>
+            <span className="text-xs opacity-75">Extracting text &amp; page graphics locally</span>
+          </div>
+        ) : !pagePreviewUrl ? (
           <div className="flex h-52 items-center justify-center rounded-[18px] bg-[#F6F0E4]/45 text-sm text-[#2A2A2A]/55">
             Upload a PDF to click &amp; edit existing PDF text in its exact font style, or draw &amp; annotate.
           </div>
@@ -1510,9 +1523,15 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
             className={
               isFullScreen
                 ? "fixed inset-0 z-50 flex flex-col bg-[#FAF6EE] p-4 sm:p-6"
-                : "space-y-3"
+                : "relative space-y-3"
             }
           >
+            {isRenderingPdf && (
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-2xl bg-[#03101F]/70 backdrop-blur-xs">
+                <Loader2 className="h-7 w-7 animate-spin text-[#12E6A8]" />
+                <span className="text-xs font-semibold text-white">Loading page...</span>
+              </div>
+            )}
             {/* Photoshop-Style Top Studio Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-[16px] border border-[#2A2A2A]/15 bg-[#1B222C] px-3 py-2 text-white">
               <div className="flex items-center gap-2">

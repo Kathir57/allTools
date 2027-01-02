@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Crop,
   ImagePlus,
+  Loader2,
   Maximize2,
   Minimize2,
   PenTool,
@@ -153,31 +154,37 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isRenderingPdf, setIsRenderingPdf] = useState(false);
 
   const selectedItem = items.find((i) => i.id === selectedId) ?? null;
   const pageItems = items.filter((i) => i.page === currentPage);
 
   const loadPdfPage = async (file: File, pageNum: number) => {
-    const pdfjs = await loadPdfJs();
-    const doc = await pdfjs.getDocument(
-      getPdfDocumentOptions(await file.arrayBuffer())
-    ).promise;
-    setPageCount(doc.numPages);
-    const clamped = Math.min(Math.max(1, pageNum), doc.numPages);
-    setCurrentPage(clamped);
+    setIsRenderingPdf(true);
+    try {
+      const pdfjs = await loadPdfJs();
+      const doc = await pdfjs.getDocument(
+        getPdfDocumentOptions(await file.arrayBuffer())
+      ).promise;
+      setPageCount(doc.numPages);
+      const clamped = Math.min(Math.max(1, pageNum), doc.numPages);
+      setCurrentPage(clamped);
 
-    const page = await doc.getPage(clamped);
-    const viewport = page.getViewport({ scale: 1.6 });
-    const canvas = document.createElement("canvas");
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+      const page = await doc.getPage(clamped);
+      const viewport = page.getViewport({ scale: 1.6 });
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+      }
+      setPagePreviewUrl(canvas.toDataURL("image/png"));
+    } finally {
+      setIsRenderingPdf(false);
     }
-    setPagePreviewUrl(canvas.toDataURL("image/png"));
   };
 
   useEffect(() => {
@@ -687,7 +694,13 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
         </div>
       }
       previewSlot={
-        !pagePreviewUrl ? (
+        isRenderingPdf && !pagePreviewUrl ? (
+          <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-[18px] bg-[#0B2035]/80 text-sm text-[#9FB0C3]">
+            <Loader2 className="h-8 w-8 animate-spin text-[#12E6A8]" />
+            <span className="font-semibold text-white">Rendering PAN PDF...</span>
+            <span className="text-xs opacity-75">Decoding form graphics &amp; pages locally</span>
+          </div>
+        ) : !pagePreviewUrl ? (
           <div className="flex h-60 items-center justify-center rounded-[18px] bg-[#F6F0E4]/45 text-sm text-[#2A2A2A]/60">
             Upload a PAN CR-01 / 49A PDF to place, crop, and rotate photos &amp; signature.
           </div>
@@ -696,9 +709,15 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
             className={
               isFullScreen
                 ? "fixed inset-0 z-50 flex flex-col bg-[#0D1117] p-4 sm:p-6"
-                : "space-y-3"
+                : "relative space-y-3"
             }
           >
+            {isRenderingPdf && (
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-2xl bg-[#03101F]/70 backdrop-blur-xs">
+                <Loader2 className="h-7 w-7 animate-spin text-[#12E6A8]" />
+                <span className="text-xs font-semibold text-white">Loading page...</span>
+              </div>
+            )}
             <div className="flex items-center justify-between rounded-t-2xl bg-[#1B222C] px-4 py-2 text-white">
               <span className="text-xs font-bold text-[#12E6A8]">
                 PAN Form Studio — Drag Photo or Signature to Adjust
