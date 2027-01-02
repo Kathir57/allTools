@@ -9,14 +9,18 @@ import {
   Eraser,
   Highlighter,
   ImagePlus,
+  Layers,
   Maximize2,
   Minimize2,
   MousePointer,
   PenTool,
+  RotateCcw,
+  RotateCw,
   Square,
   Trash2,
   Type,
   Undo2,
+  Wand2,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -103,6 +107,7 @@ interface SignatureAnnotation extends BaseAnnotation {
   w: number;
   h: number;
   dataUrl: string;
+  rotation?: number;
 }
 
 interface ImageAnnotation extends BaseAnnotation {
@@ -113,6 +118,7 @@ interface ImageAnnotation extends BaseAnnotation {
   h: number;
   dataUrl: string;
   coverBg: boolean;
+  rotation?: number;
 }
 
 type Annotation =
@@ -140,6 +146,76 @@ function rgbToHex(r: number, g: number, b: number): string {
     "#" +
     [r, g, b].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0")).join("")
   );
+}
+
+async function removeSignatureBackground(
+  dataUrl: string,
+  threshold = 215
+): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return resolve(dataUrl);
+      ctx.drawImage(img, 0, 0);
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i];
+        const g = d[i + 1];
+        const b = d[i + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (lum >= threshold) {
+          d[i + 3] = 0;
+        } else if (lum >= threshold - 35) {
+          const factor = (threshold - lum) / 35;
+          d[i + 3] = Math.round(d[i + 3] * factor);
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+async function renderRotatedPngBytes(
+  dataUrl: string,
+  rotationDeg = 0
+): Promise<ArrayBuffer> {
+  if (!rotationDeg || rotationDeg % 360 === 0) {
+    const resp = await fetch(dataUrl);
+    const blob = await resp.blob();
+    if (blob.type === "image/png") return blob.arrayBuffer();
+  }
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = async () => {
+      const rad = (rotationDeg * Math.PI) / 180;
+      const sin = Math.abs(Math.sin(rad));
+      const cos = Math.abs(Math.cos(rad));
+      const outW = Math.max(1, Math.round(img.width * cos + img.height * sin));
+      const outH = Math.max(1, Math.round(img.width * sin + img.height * cos));
+      const canvas = document.createElement("canvas");
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return reject(new Error("Canvas unavailable"));
+      ctx.translate(outW / 2, outH / 2);
+      ctx.rotate(rad);
+      ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      canvas.toBlob((b) => {
+        if (!b) return reject(new Error("PNG encode failed"));
+        b.arrayBuffer().then(resolve, reject);
+      }, "image/png");
+    };
+    img.onerror = () => reject(new Error("Image load failed"));
+    img.src = dataUrl;
+  });
 }
 
 function detectFontStyle(fontName: string, cssFamily: string): {
@@ -213,10 +289,13 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
     origY?: number;
   } | null>(null);
 
-  // Signature pad
+  // Signature pad & upload
   const sigCanvasRef = useRef<HTMLCanvasElement>(null);
   const [isSigning, setIsSigning] = useState(false);
   const [sigDataUrl, setSigDataUrl] = useState<string | null>(null);
+  const [rawSigUploadUrl, setRawSigUploadUrl] = useState<string | null>(null);
+  const [sigAutoRemoveBg, setSigAutoRemoveBg] = useState(true);
+  const [sigThreshold, setSigThreshold] = useState(215);
 
   // Document options
   const [watermark, setWatermark] = useState("");
@@ -722,8 +801,10 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
             });
           }
         } else if (ann.type === "signature") {
-          const resp = await fetch(ann.dataUrl);
-          const pngBytes = await resp.arrayBuffer();
+          const pngBytes = await renderRotatedPngBytes(
+            ann.dataUrl,
+            ann.rotation ?? 0
+          );
           const embeddedSig = await pdfDoc.embedPng(pngBytes);
           page.drawImage(embeddedSig, {
             x: ann.x * width,
@@ -741,13 +822,11 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
               color: rgb(1, 1, 1),
             });
           }
-          const resp = await fetch(ann.dataUrl);
-          const imgBlob = await resp.blob();
-          const imgBytes = await imgBlob.arrayBuffer();
-          const embeddedImg =
-            imgBlob.type === "image/jpeg" || imgBlob.type === "image/jpg"
-              ? await pdfDoc.embedJpg(imgBytes)
-              : await pdfDoc.embedPng(imgBytes);
+          const pngBytes = await renderRotatedPngBytes(
+            ann.dataUrl,
+            ann.rotation ?? 0
+          );
+          const embeddedImg = await pdfDoc.embedPng(pngBytes);
           page.drawImage(embeddedImg, {
             x: ann.x * width,
             y: height - (ann.y + ann.h) * height,
@@ -1030,73 +1109,144 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
             </div>
           )}
 
-          {selectedAnn && selectedAnn.type === "image" && (
-            <div className="space-y-2.5 rounded-[18px] bg-[#E6FAEC]/70 p-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#1D5C30]">
-                Selected Image Size
-              </p>
-              <div className="grid grid-cols-2 gap-2">
+          {selectedAnn &&
+            (selectedAnn.type === "image" || selectedAnn.type === "signature") && (
+              <div className="space-y-2.5 rounded-[18px] bg-[#E6FAEC]/70 p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#1D5C30]">
+                    {selectedAnn.type === "signature"
+                      ? "Selected Signature"
+                      : "Selected Photo / Image"}
+                  </p>
+                  <span className="text-[11px] font-bold text-[#1D5C30]">
+                    {selectedAnn.rotation ?? 0}°
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-[10px] font-semibold">Width %</span>
+                    <input
+                      type="range"
+                      min={5}
+                      max={95}
+                      value={Math.round(selectedAnn.w * 100)}
+                      onChange={(e) => {
+                        const nw = Number(e.target.value) / 100;
+                        setAnnotations((prev) =>
+                          prev.map((a) =>
+                            a.id === selectedAnn.id &&
+                            (a.type === "image" || a.type === "signature")
+                              ? { ...a, w: nw }
+                              : a
+                          )
+                        );
+                      }}
+                      className="w-full accent-[#39DA68]"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-semibold">Height %</span>
+                    <input
+                      type="range"
+                      min={4}
+                      max={95}
+                      value={Math.round(selectedAnn.h * 100)}
+                      onChange={(e) => {
+                        const nh = Number(e.target.value) / 100;
+                        setAnnotations((prev) =>
+                          prev.map((a) =>
+                            a.id === selectedAnn.id &&
+                            (a.type === "image" || a.type === "signature")
+                              ? { ...a, h: nh }
+                              : a
+                          )
+                        );
+                      }}
+                      className="w-full accent-[#39DA68]"
+                    />
+                  </div>
+                </div>
                 <div>
-                  <span className="text-[10px] font-semibold">Width %</span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold">Rotate Angle</span>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAnnotations((prev) =>
+                            prev.map((a) =>
+                              a.id === selectedAnn.id &&
+                              (a.type === "image" || a.type === "signature")
+                                ? { ...a, rotation: (((a.rotation ?? 0) - 90) + 360) % 360 }
+                                : a
+                            )
+                          )
+                        }
+                        className="inline-flex items-center gap-0.5 rounded-full border border-[#2A2A2A]/15 bg-white px-2 py-0.5 text-[10px] font-semibold"
+                      >
+                        <RotateCcw className="h-2.5 w-2.5" />
+                        -90°
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAnnotations((prev) =>
+                            prev.map((a) =>
+                              a.id === selectedAnn.id &&
+                              (a.type === "image" || a.type === "signature")
+                                ? { ...a, rotation: ((a.rotation ?? 0) + 90) % 360 }
+                                : a
+                            )
+                          )
+                        }
+                        className="inline-flex items-center gap-0.5 rounded-full border border-[#2A2A2A]/15 bg-white px-2 py-0.5 text-[10px] font-semibold"
+                      >
+                        <RotateCw className="h-2.5 w-2.5" />
+                        +90°
+                      </button>
+                    </div>
+                  </div>
                   <input
                     type="range"
-                    min={5}
-                    max={95}
-                    value={Math.round(selectedAnn.w * 100)}
+                    min={0}
+                    max={360}
+                    value={selectedAnn.rotation ?? 0}
                     onChange={(e) => {
-                      const nw = Number(e.target.value) / 100;
+                      const rot = Number(e.target.value);
                       setAnnotations((prev) =>
                         prev.map((a) =>
-                          a.id === selectedAnn.id && a.type === "image"
-                            ? { ...a, w: nw }
+                          a.id === selectedAnn.id &&
+                          (a.type === "image" || a.type === "signature")
+                            ? { ...a, rotation: rot }
                             : a
                         )
                       );
                     }}
-                    className="w-full accent-[#39DA68]"
+                    className="mt-1 w-full accent-[#39DA68]"
                   />
                 </div>
-                <div>
-                  <span className="text-[10px] font-semibold">Height %</span>
-                  <input
-                    type="range"
-                    min={5}
-                    max={95}
-                    value={Math.round(selectedAnn.h * 100)}
-                    onChange={(e) => {
-                      const nh = Number(e.target.value) / 100;
-                      setAnnotations((prev) =>
-                        prev.map((a) =>
-                          a.id === selectedAnn.id && a.type === "image"
-                            ? { ...a, h: nh }
-                            : a
-                        )
-                      );
-                    }}
-                    className="w-full accent-[#39DA68]"
-                  />
-                </div>
+                {selectedAnn.type === "image" && (
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={selectedAnn.coverBg}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setAnnotations((prev) =>
+                          prev.map((a) =>
+                            a.id === selectedAnn.id && a.type === "image"
+                              ? { ...a, coverBg: checked }
+                              : a
+                          )
+                        );
+                      }}
+                      className="accent-[#39DA68]"
+                    />
+                    White background behind image (replace old image)
+                  </label>
+                )}
               </div>
-              <label className="inline-flex items-center gap-2 text-xs font-semibold">
-                <input
-                  type="checkbox"
-                  checked={selectedAnn.coverBg}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setAnnotations((prev) =>
-                      prev.map((a) =>
-                        a.id === selectedAnn.id && a.type === "image"
-                          ? { ...a, coverBg: checked }
-                          : a
-                      )
-                    );
-                  }}
-                  className="accent-[#39DA68]"
-                />
-                White background behind image (replace old image)
-              </label>
-            </div>
-          )}
+            )}
 
           <div className="space-y-2 rounded-[16px] bg-[#F6F0E4]/60 p-3">
             <div className="flex items-center justify-between">
@@ -1162,18 +1312,47 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
             />
           </div>
 
-          <div>
-            <div className="flex items-center justify-between">
+          <div className="space-y-2 rounded-[16px] bg-[#F6F0E4]/45 p-3">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-[0.06em] text-[#2A2A2A]/70">
-                Draw Signature (then click PDF)
+                Signature (Draw or Upload)
               </span>
-              <button
-                type="button"
-                onClick={clearSignature}
-                className="text-[11px] font-semibold text-[#2A2A2A]/60 hover:text-[#2A2A2A]"
-              >
-                Clear
-              </button>
+              <div className="flex items-center gap-2">
+                <label className="cursor-pointer rounded-full bg-[#39DA68] px-2.5 py-1 text-[10px] font-semibold text-[#142619]">
+                  Upload Sign
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const reader = new FileReader();
+                      reader.onload = async () => {
+                        if (typeof reader.result === "string") {
+                          setRawSigUploadUrl(reader.result);
+                          const processed = sigAutoRemoveBg
+                            ? await removeSignatureBackground(reader.result, sigThreshold)
+                            : reader.result;
+                          setSigDataUrl(processed);
+                          setActiveTool("signature");
+                        }
+                      };
+                      reader.readAsDataURL(f);
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearSignature();
+                    setRawSigUploadUrl(null);
+                  }}
+                  className="text-[11px] font-semibold text-[#2A2A2A]/60 hover:text-[#2A2A2A]"
+                >
+                  Clear
+                </button>
+              </div>
             </div>
             <canvas
               ref={sigCanvasRef}
@@ -1183,9 +1362,96 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
               onPointerMove={moveSigDraw}
               onPointerUp={endSigDraw}
               onPointerLeave={endSigDraw}
-              className="mt-1.5 w-full touch-none rounded-[14px] border border-[#2A2A2A]/15 bg-[#F6F0E4]/45"
+              className="w-full touch-none rounded-[14px] border border-[#2A2A2A]/15 bg-[#F6F0E4]/45"
             />
+            <div className="space-y-1.5 pt-1">
+              <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-[#2A2A2A]/80">
+                <Wand2 className="h-3.5 w-3.5 text-[#1D5C30]" />
+                <input
+                  type="checkbox"
+                  checked={sigAutoRemoveBg}
+                  onChange={async (e) => {
+                    const checked = e.target.checked;
+                    setSigAutoRemoveBg(checked);
+                    if (rawSigUploadUrl) {
+                      setSigDataUrl(
+                        checked
+                          ? await removeSignatureBackground(rawSigUploadUrl, sigThreshold)
+                          : rawSigUploadUrl
+                      );
+                    }
+                  }}
+                  className="accent-[#39DA68]"
+                />
+                Auto Remove Signature Background
+              </label>
+              {sigAutoRemoveBg && rawSigUploadUrl && (
+                <div>
+                  <div className="flex justify-between text-[10px] font-semibold">
+                    <span>Paper Cleanup Sensitivity</span>
+                    <span>{sigThreshold}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={140}
+                    max={248}
+                    value={sigThreshold}
+                    onChange={async (e) => {
+                      const val = Number(e.target.value);
+                      setSigThreshold(val);
+                      if (rawSigUploadUrl) {
+                        setSigDataUrl(
+                          await removeSignatureBackground(rawSigUploadUrl, val)
+                        );
+                      }
+                    }}
+                    className="w-full accent-[#39DA68]"
+                  />
+                </div>
+              )}
+            </div>
           </div>
+
+          {pageAnnotations.length > 0 && (
+            <div className="space-y-1.5 rounded-[16px] border border-[#2A2A2A]/10 bg-[#F6F0E4]/45 p-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#1D5C30]">
+                <Layers className="h-3.5 w-3.5" />
+                <span>Page Layers ({pageAnnotations.length})</span>
+              </div>
+              <div className="max-h-36 space-y-1 overflow-y-auto">
+                {pageAnnotations.map((ann, idx) => (
+                  <div
+                    key={ann.id}
+                    onClick={() => {
+                      setSelectedId(ann.id);
+                      setActiveTool("select");
+                    }}
+                    className={`flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
+                      ann.id === selectedId
+                        ? "bg-[#E6FAEC] text-[#1D5C30]"
+                        : "bg-white/70 text-[#2A2A2A]/80 hover:bg-white"
+                    }`}
+                  >
+                    <span className="truncate capitalize">
+                      {idx + 1}. {ann.type}
+                      {"rotation" in ann && ann.rotation ? ` (${ann.rotation}°)` : ""}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAnnotations((prev) => prev.filter((a) => a.id !== ann.id));
+                        if (selectedId === ann.id) setSelectedId(null);
+                      }}
+                      className="text-red-500 hover:text-red-700"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="text-xs font-semibold uppercase tracking-[0.06em] text-[#2A2A2A]/70">
@@ -1252,56 +1518,34 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
                 : "space-y-3"
             }
           >
-            {/* Direct Editing Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#2A2A2A]/10 bg-[#F6F0E4]/85 p-2">
-              <div className="flex flex-wrap items-center gap-1">
-                {(
-                  [
-                    { id: "edit-text", label: "Edit PDF Text", icon: Edit3 },
-                    { id: "select", label: "Move", icon: MousePointer },
-                    { id: "text", label: "Add Text", icon: Type },
-                    { id: "image", label: "Image", icon: ImagePlus },
-                    { id: "highlight", label: "Highlight", icon: Highlighter },
-                    { id: "rect", label: "Box", icon: Square },
-                    { id: "whiteout", label: "Whiteout", icon: Eraser },
-                    { id: "draw", label: "Draw", icon: PenTool },
-                    { id: "signature", label: "Sign", icon: PenTool },
-                  ] as { id: EditorTool; label: string; icon: typeof Type }[]
-                ).map((t) => {
-                  const Icon = t.icon;
-                  const active = activeTool === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setActiveTool(t.id)}
-                      className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold transition-colors ${
-                        active
-                          ? "bg-[#39DA68] text-[#142619]"
-                          : "bg-white text-[#2A2A2A]/80 hover:bg-[#FCFCFC]"
-                      }`}
-                    >
-                      <Icon className="h-3 w-3" />
-                      {t.label}
-                    </button>
-                  );
-                })}
+            {/* Photoshop-Style Top Studio Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-[16px] border border-[#2A2A2A]/15 bg-[#1B222C] px-3 py-2 text-white">
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-[#12E6A8]/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#12E6A8]">
+                  PDF Studio
+                </span>
+                <span className="max-w-[160px] truncate text-xs font-medium text-white/80">
+                  {files[0]?.name ?? "Document.pdf"}
+                </span>
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.max(0.8, +(z - 0.2).toFixed(1)))}
                   title="Zoom out"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#2A2A2A]"
+                  className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20"
                 >
                   <ZoomOut className="h-3.5 w-3.5" />
                 </button>
+                <span className="px-1.5 text-[11px] font-semibold text-white/80">
+                  {Math.round(zoom * 100)}%
+                </span>
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.min(2.2, +(z + 0.2).toFixed(1)))}
                   title="Zoom in"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#2A2A2A]"
+                  className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20"
                 >
                   <ZoomIn className="h-3.5 w-3.5" />
                 </button>
@@ -1310,7 +1554,7 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
                   onClick={() => setAnnotations((prev) => prev.slice(0, -1))}
                   disabled={annotations.length === 0}
                   title="Undo annotation"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#2A2A2A] disabled:opacity-35"
+                  className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20 disabled:opacity-35"
                 >
                   <Undo2 className="h-3.5 w-3.5" />
                 </button>
@@ -1325,7 +1569,7 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
                   }}
                   disabled={!selectedId}
                   title="Delete selected annotation"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-red-600 disabled:opacity-35"
+                  className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-red-400 hover:bg-white/20 disabled:opacity-35"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -1333,7 +1577,7 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
                   type="button"
                   onClick={() => setIsFullScreen((f) => !f)}
                   title={isFullScreen ? "Exit Full Screen" : "Full Screen"}
-                  className="inline-flex h-8 items-center gap-1 rounded-full bg-[#2A2A2A] px-3 text-[11px] font-semibold text-white"
+                  className="inline-flex h-7 items-center gap-1 rounded-md bg-white/15 px-2.5 text-[11px] font-semibold text-white hover:bg-white/25"
                 >
                   {isFullScreen ? (
                     <>
@@ -1352,13 +1596,51 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
                     type="button"
                     onClick={handleProcess}
                     disabled={isProcessing}
-                    className="inline-flex h-8 items-center rounded-full bg-[#39DA68] px-3.5 text-[11px] font-semibold text-[#142619]"
+                    className="inline-flex h-7 items-center rounded-md bg-[#12E6A8] px-3 text-[11px] font-bold text-[#03101F]"
                   >
                     Save PDF
                   </button>
                 )}
               </div>
             </div>
+
+            {/* Photoshop-Style Left Tool Dock + Dark Artboard */}
+            <div className="flex flex-col gap-2 rounded-b-[16px] border border-t-0 border-[#2A2A2A]/15 bg-[#12171F] p-2 sm:flex-row">
+              <div className="flex flex-row flex-wrap gap-1 rounded-xl bg-[#1B222C] p-1.5 sm:w-28 sm:shrink-0 sm:flex-col">
+                {(
+                  [
+                    { id: "edit-text", label: "Edit Text", icon: Edit3 },
+                    { id: "select", label: "Move", icon: MousePointer },
+                    { id: "text", label: "Add Text", icon: Type },
+                    { id: "image", label: "Photo", icon: ImagePlus },
+                    { id: "signature", label: "Signature", icon: PenTool },
+                    { id: "highlight", label: "Highlight", icon: Highlighter },
+                    { id: "rect", label: "Box", icon: Square },
+                    { id: "whiteout", label: "Whiteout", icon: Eraser },
+                    { id: "draw", label: "Brush", icon: PenTool },
+                  ] as { id: EditorTool; label: string; icon: typeof Type }[]
+                ).map((t) => {
+                  const Icon = t.icon;
+                  const active = activeTool === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setActiveTool(t.id)}
+                      className={`inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${
+                        active
+                          ? "bg-[#12E6A8] text-[#03101F]"
+                          : "text-white/75 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex-1 overflow-auto rounded-xl bg-[#0D1117] p-3">
 
             {activeTool === "edit-text" && (
               <p className="text-center text-xs font-medium text-[#1D5C30]">
@@ -1638,6 +1920,8 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
                           top: `${ann.y * 100}%`,
                           width: `${ann.w * 100}%`,
                           height: `${ann.h * 100}%`,
+                          transform: `rotate(${ann.rotation ?? 0}deg)`,
+                          transformOrigin: "center center",
                           backgroundColor:
                             ann.type === "image" && ann.coverBg
                               ? "#FFFFFF"
@@ -1688,35 +1972,9 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
                     />
                   );
                 })}
-                <button
-                  type="button"
-                  onClick={() => setIsFullScreen((f) => !f)}
-                  title={isFullScreen ? "Exit Full Screen" : "Full Screen"}
-                  className="inline-flex h-8 items-center gap-1 rounded-full bg-[#2A2A2A] px-3 text-[11px] font-semibold text-white"
-                >
-                  {isFullScreen ? (
-                    <>
-                      <Minimize2 className="h-3.5 w-3.5" />
-                      Exit
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 className="h-3.5 w-3.5" />
-                      Full Screen
-                    </>
-                  )}
-                </button>
-                {isFullScreen && (
-                  <button
-                    type="button"
-                    onClick={handleProcess}
-                    disabled={isProcessing}
-                    className="inline-flex h-8 items-center rounded-full bg-[#39DA68] px-3.5 text-[11px] font-semibold text-[#142619]"
-                  >
-                    Save PDF
-                  </button>
-                )}
               </div>
+            </div>
+            </div>
             </div>
 
             {pageCount > 1 && (
