@@ -951,8 +951,8 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
               <div
                 ref={stageRef}
                 onPointerDown={() => setSelectedId(null)}
-                style={{ width: `${Math.round(760 * zoom)}px` }}
-                className="relative mx-auto max-w-none select-none overflow-hidden rounded-lg bg-white shadow-2xl"
+                style={{ width: `${Math.round(zoom * 100)}%` }}
+                className="relative mx-auto select-none overflow-hidden rounded-lg bg-white shadow-2xl"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
