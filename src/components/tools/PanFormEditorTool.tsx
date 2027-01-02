@@ -3,17 +3,25 @@
 import { useEffect, useRef, useState } from "react";
 import { PDFDocument } from "pdf-lib";
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   ChevronLeft,
   ChevronRight,
   Crop,
   ImagePlus,
   Loader2,
+  Lock,
   Maximize2,
   Minimize2,
+  Minus,
   PenTool,
+  Plus,
   RotateCcw,
   RotateCw,
   Trash2,
+  Unlock,
   Wand2,
 } from "lucide-react";
 import type { ToolItem } from "@/lib/tools";
@@ -40,6 +48,7 @@ interface PanPlacedItem {
   w: number;
   h: number;
   rotation: number;
+  locked?: boolean;
   cropX: number; // % from left+right (0..40)
   cropY: number; // % from top+bottom (0..40)
   cropRatio: "original" | "1:1" | "3.5:4.5" | "3:1";
@@ -282,7 +291,7 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
     patch: Partial<
       Pick<
         PanPlacedItem,
-        "w" | "h" | "rotation" | "cropX" | "cropY" | "cropRatio" | "removeBg" | "bgThreshold"
+        "x" | "y" | "w" | "h" | "rotation" | "locked" | "cropX" | "cropY" | "cropRatio" | "removeBg" | "bgThreshold"
       >
     >
   ) => {
@@ -505,6 +514,28 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
                   )}
                   <button
                     type="button"
+                    onClick={() =>
+                      updateSelectedItem({ locked: !selectedItem.locked })
+                    }
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                      selectedItem.locked
+                        ? "border-[#39DA68] bg-[#39DA68] text-[#142619]"
+                        : "border-[#2A2A2A]/15 bg-white text-[#2A2A2A]"
+                    }`}
+                    title="Lock position to prevent accidental tablet touches"
+                  >
+                    {selectedItem.locked ? (
+                      <>
+                        <Lock className="h-3 w-3" /> Locked
+                      </>
+                    ) : (
+                      <>
+                        <Unlock className="h-3 w-3" /> Lock
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setItems((prev) => prev.filter((i) => i.id !== selectedItem.id));
                       setSelectedId(null);
@@ -517,37 +548,161 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
                 </div>
               </div>
 
-              {/* Size */}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <span className="text-[10px] font-semibold">
-                    Width {Math.round(selectedItem.w * 100)}%
+              {/* Size + Quick Increase / Decrease */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase text-[#1D5C30]">
+                    Size (Scale Both)
                   </span>
-                  <input
-                    type="range"
-                    min={4}
-                    max={80}
-                    value={Math.round(selectedItem.w * 100)}
-                    onChange={(e) =>
-                      updateSelectedItem({ w: Number(e.target.value) / 100 })
-                    }
-                    className="w-full accent-[#39DA68]"
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedItem({
+                          w: Math.max(0.03, +(selectedItem.w * 0.9).toFixed(3)),
+                          h: Math.max(0.02, +(selectedItem.h * 0.9).toFixed(3)),
+                        })
+                      }
+                      className="inline-flex h-7 items-center gap-1 rounded-full border border-[#2A2A2A]/15 bg-white px-2.5 text-[11px] font-bold"
+                    >
+                      <Minus className="h-3 w-3" /> Smaller
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedItem({
+                          w: Math.min(0.98, +(selectedItem.w * 1.12).toFixed(3)),
+                          h: Math.min(0.98, +(selectedItem.h * 1.12).toFixed(3)),
+                        })
+                      }
+                      className="inline-flex h-7 items-center gap-1 rounded-full bg-[#39DA68] px-2.5 text-[11px] font-bold text-[#142619]"
+                    >
+                      <Plus className="h-3 w-3" /> Bigger
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-[10px] font-semibold">
-                    Height {Math.round(selectedItem.h * 100)}%
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-[10px] font-semibold">
+                      Width {Math.round(selectedItem.w * 100)}%
+                    </span>
+                    <input
+                      type="range"
+                      min={4}
+                      max={100}
+                      value={Math.round(selectedItem.w * 100)}
+                      onChange={(e) =>
+                        updateSelectedItem({ w: Number(e.target.value) / 100 })
+                      }
+                      className="w-full accent-[#39DA68]"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-semibold">
+                      Height {Math.round(selectedItem.h * 100)}%
+                    </span>
+                    <input
+                      type="range"
+                      min={3}
+                      max={100}
+                      value={Math.round(selectedItem.h * 100)}
+                      onChange={(e) =>
+                        updateSelectedItem({ h: Number(e.target.value) / 100 })
+                      }
+                      className="w-full accent-[#39DA68]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* X / Y Axis Position + Tablet Nudge Arrows */}
+              <div className="space-y-2 border-t border-[#2A2A2A]/10 pt-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase text-[#1D5C30]">
+                    X / Y Axis Position
                   </span>
-                  <input
-                    type="range"
-                    min={3}
-                    max={60}
-                    value={Math.round(selectedItem.h * 100)}
-                    onChange={(e) =>
-                      updateSelectedItem({ h: Number(e.target.value) / 100 })
-                    }
-                    className="w-full accent-[#39DA68]"
-                  />
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedItem({
+                          x: Math.max(0, +(selectedItem.x - 0.01).toFixed(3)),
+                        })
+                      }
+                      className="flex h-7 w-7 items-center justify-center rounded-full border border-[#2A2A2A]/15 bg-white"
+                      title="Move Left"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedItem({
+                          y: Math.max(0, +(selectedItem.y - 0.01).toFixed(3)),
+                        })
+                      }
+                      className="flex h-7 w-7 items-center justify-center rounded-full border border-[#2A2A2A]/15 bg-white"
+                      title="Move Up"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedItem({
+                          y: Math.min(0.96, +(selectedItem.y + 0.01).toFixed(3)),
+                        })
+                      }
+                      className="flex h-7 w-7 items-center justify-center rounded-full border border-[#2A2A2A]/15 bg-white"
+                      title="Move Down"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedItem({
+                          x: Math.min(0.96, +(selectedItem.x + 0.01).toFixed(3)),
+                        })
+                      }
+                      className="flex h-7 w-7 items-center justify-center rounded-full border border-[#2A2A2A]/15 bg-white"
+                      title="Move Right"
+                    >
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-[10px] font-semibold">
+                      X Axis {Math.round(selectedItem.x * 100)}%
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={95}
+                      value={Math.round(selectedItem.x * 100)}
+                      onChange={(e) =>
+                        updateSelectedItem({ x: Number(e.target.value) / 100 })
+                      }
+                      className="w-full accent-[#39DA68]"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-semibold">
+                      Y Axis {Math.round(selectedItem.y * 100)}%
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={95}
+                      value={Math.round(selectedItem.y * 100)}
+                      onChange={(e) =>
+                        updateSelectedItem({ y: Number(e.target.value) / 100 })
+                      }
+                      className="w-full accent-[#39DA68]"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -768,9 +923,10 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto rounded-b-2xl bg-[#0D1117] p-3">
+            <div className="flex-1 overflow-auto rounded-b-2xl bg-[#0D1117] p-3 touch-pan-y">
               <div
                 ref={stageRef}
+                onPointerDown={() => setSelectedId(null)}
                 className="relative mx-auto w-full max-w-[760px] select-none overflow-hidden rounded-lg bg-white shadow-2xl"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -792,7 +948,7 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
                       onPointerDown={(e) => {
                         e.stopPropagation();
                         setSelectedId(item.id);
-                        if (!stageRef.current) return;
+                        if (item.locked || !stageRef.current) return;
                         const rect = stageRef.current.getBoundingClientRect();
                         setDragState({
                           id: item.id,
@@ -810,8 +966,12 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
                         transform: `rotate(${item.rotation}deg)`,
                         transformOrigin: "center center",
                       }}
-                      className={`absolute cursor-move object-contain ${
-                        isSel ? "ring-2 ring-[#39DA68]" : "ring-1 ring-[#2A2A2A]/20"
+                      className={`absolute object-contain ${
+                        item.locked
+                          ? "cursor-pointer touch-pan-y"
+                          : isSel
+                            ? "cursor-move touch-none ring-2 ring-[#39DA68]"
+                            : "cursor-pointer touch-pan-y ring-1 ring-[#2A2A2A]/20"
                       }`}
                     />
                   );

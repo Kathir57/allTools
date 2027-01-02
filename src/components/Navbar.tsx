@@ -337,12 +337,6 @@ export function Navbar() {
           >
             <ShieldCheck className="h-4 w-4" />
           </Link>
-          <Link
-            href="/tools"
-            className="inline-flex h-9 items-center justify-center rounded-full bg-[#39DA68] px-5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#142619] transition-colors hover:bg-[#2EC45A]"
-          >
-            Start Free
-          </Link>
         </div>
 
         <div className="flex items-center gap-2 md:hidden">
@@ -542,13 +536,6 @@ export function Navbar() {
                 </div>
               );
             })}
-            <Link
-              href="/tools"
-              onClick={() => setMobileOpen(false)}
-              className="mt-2 inline-flex h-11 items-center justify-center rounded-full bg-[#39DA68] px-6 text-xs font-semibold uppercase tracking-[0.08em] text-[#142619]"
-            >
-              Start Free
-            </Link>
           </nav>
         </div>
       )}
