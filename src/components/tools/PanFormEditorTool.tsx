@@ -58,6 +58,7 @@ interface PanPlacedItem {
 
 async function processAssetImage(item: {
   rawDataUrl: string;
+  rotation: number;
   cropX: number;
   cropY: number;
   cropRatio: "original" | "1:1" | "3.5:4.5" | "3:1";
@@ -87,17 +88,36 @@ async function processAssetImage(item: {
         }
       }
 
-      const canvas = document.createElement("canvas");
-      canvas.width = sw;
-      canvas.height = sh;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return resolve(item.rawDataUrl);
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+      const workCanvas = document.createElement("canvas");
+      workCanvas.width = sw;
+      workCanvas.height = sh;
+      const wctx = workCanvas.getContext("2d");
+      if (!wctx) return resolve(item.rawDataUrl);
+      wctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
 
       if (item.removeBg) {
-        removeSignaturePaperBackground(ctx, sw, sh, item.bgThreshold);
+        removeSignaturePaperBackground(wctx, sw, sh, item.bgThreshold);
       }
-      resolve(canvas.toDataURL("image/png"));
+
+      // Bake rotation directly into the PNG so preview and PDF export match 1:1
+      const deg = item.rotation % 360;
+      if (!deg) {
+        return resolve(workCanvas.toDataURL("image/png"));
+      }
+      const rad = (deg * Math.PI) / 180;
+      const sin = Math.abs(Math.sin(rad));
+      const cos = Math.abs(Math.cos(rad));
+      const outW = Math.max(1, Math.round(sw * cos + sh * sin));
+      const outH = Math.max(1, Math.round(sw * sin + sh * cos));
+      const rotCanvas = document.createElement("canvas");
+      rotCanvas.width = outW;
+      rotCanvas.height = outH;
+      const rctx = rotCanvas.getContext("2d");
+      if (!rctx) return resolve(workCanvas.toDataURL("image/png"));
+      rctx.translate(outW / 2, outH / 2);
+      rctx.rotate(rad);
+      rctx.drawImage(workCanvas, -sw / 2, -sh / 2);
+      resolve(rotCanvas.toDataURL("image/png"));
     };
     img.onerror = () => resolve(item.rawDataUrl);
     img.src = item.rawDataUrl;
@@ -299,6 +319,7 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
     if (!selectedItem) return;
     const updated = { ...selectedItem, ...patch };
     const needsReprocess =
+      "rotation" in patch ||
       "cropX" in patch ||
       "cropY" in patch ||
       "cropRatio" in patch ||
@@ -332,16 +353,24 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
         const page = pages[item.page - 1];
         if (!page) continue;
         const { width, height } = page.getSize();
-        const pngBytes = await renderRotatedPngBytes(
-          item.processedDataUrl,
-          item.rotation
-        );
+        const resp = await fetch(item.processedDataUrl);
+        const pngBytes = await resp.arrayBuffer();
         const embedded = await pdfDoc.embedPng(pngBytes);
+
+        // Exact object-contain placement matching browser preview 1:1
+        const boxW = item.w * width;
+        const boxH = item.h * height;
+        const boxX = item.x * width;
+        const boxY = height - (item.y + item.h) * height;
+        const scale = Math.min(boxW / embedded.width, boxH / embedded.height);
+        const drawW = embedded.width * scale;
+        const drawH = embedded.height * scale;
+
         page.drawImage(embedded, {
-          x: item.x * width,
-          y: height - (item.y + item.h) * height,
-          width: item.w * width,
-          height: item.h * height,
+          x: boxX + (boxW - drawW) / 2,
+          y: boxY + (boxH - drawH) / 2,
+          width: drawW,
+          height: drawH,
         });
         setProgress(25 + ((i + 1) / Math.max(1, items.length)) * 65);
       }
@@ -988,8 +1017,6 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
                         top: `${item.y * 100}%`,
                         width: `${item.w * 100}%`,
                         height: `${item.h * 100}%`,
-                        transform: `rotate(${item.rotation}deg)`,
-                        transformOrigin: "center center",
                       }}
                       className={`absolute object-contain ${
                         item.locked
