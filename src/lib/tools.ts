@@ -1049,6 +1049,20 @@ export const TOOLS: ToolItem[] = [
     tags: ["Reorder", "Reverse", "PDF"],
     status: "ready",
   },
+  {
+    slug: "pan-form-editor",
+    name: "PAN Form Photo & Signature Editor",
+    shortName: "PAN Form Editor",
+    category: "pdf",
+    description:
+      "Upload PAN CR-01/49A PDF, add photos & signature with auto background removal, crop, and rotate.",
+    accept: ".pdf,application/pdf",
+    acceptLabel: "PDF",
+    maxSizeMB: 100,
+    tags: ["PAN Form", "Photo", "Signature"],
+    popular: true,
+    status: "ready",
+  },
   // ================= EXTRA PRINT & QR TOOLS (+5) =================
   {
     slug: "passport-photo-maker",

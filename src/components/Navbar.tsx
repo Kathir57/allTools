@@ -113,6 +113,7 @@ const MENU_GROUPS: Record<Exclude<NavKey, "all">, MenuGroup[]> = {
       heading: "View & Edit",
       slugs: [
         "pdf-editor",
+        "pan-form-editor",
         "pdf-rotate-delete",
         "pdf-page-numbers",
         "pdf-watermark",
@@ -157,6 +158,7 @@ const MENU_GROUPS: Record<Exclude<NavKey, "all">, MenuGroup[]> = {
         "gov-id-scan-maker",
         "id-card-front-back",
         "aadhaar-pan-print",
+        "pan-form-editor",
       ],
     },
     {

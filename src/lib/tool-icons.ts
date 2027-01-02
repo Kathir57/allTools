@@ -105,6 +105,7 @@ const SLUG_ICON_MAP: Record<string, LucideIcon> = {
   "pdf-to-jpg": FileImage,
   "jpg-to-pdf": Images,
   "pdf-editor": PenTool,
+  "pan-form-editor": CreditCard,
   "pdf-protect-unlock": FileKey2,
   "protect-pdf": Lock,
   "unlock-pdf": Unlock,

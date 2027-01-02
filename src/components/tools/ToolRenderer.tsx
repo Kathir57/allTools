@@ -9,6 +9,7 @@ import { GovIdScanTool } from "./GovIdScanTool";
 import { PdfMergeSplitTool } from "./PdfMergeSplitTool";
 import { PdfImageConvertTool } from "./PdfImageConvertTool";
 import { PdfEditorTool } from "./PdfEditorTool";
+import { PanFormEditorTool } from "./PanFormEditorTool";
 import { PdfProtectUnlockTool } from "./PdfProtectUnlockTool";
 import { DocVerificationTickTool } from "./DocVerificationTickTool";
 import { PdfToXlsxTool } from "./PdfToXlsxTool";
@@ -84,6 +85,8 @@ export function ToolRenderer({ tool }: { tool: ToolItem }) {
       return <PdfImageConvertTool tool={tool} />;
     case "pdf-editor":
       return <PdfEditorTool tool={tool} />;
+    case "pan-form-editor":
+      return <PanFormEditorTool tool={tool} />;
     case "pdf-protect-unlock":
     case "protect-pdf":
     case "unlock-pdf":
