@@ -381,15 +381,18 @@ export function BackgroundRemoverTool({ tool }: { tool: ToolItem }) {
                 <img
                   src={adjustedUrl}
                   alt="Background removed"
-                  className="h-52 w-full rounded-[16px] border border-[#2A2A2A]/10 object-contain"
-                  style={{
-                    backgroundColor: bgMode === "solid" ? bgColor : undefined,
-                    backgroundImage:
-                      bgMode === "transparent"
-                        ? "radial-gradient(#2A2A2A20 1px, transparent 1px)"
-                        : undefined,
-                    backgroundSize: "12px 12px",
-                  }}
+                  className="tn-preview-white h-52 w-full rounded-[16px] border border-[#2A2A2A]/10 object-contain"
+                  style={
+                    bgMode === "solid"
+                      ? { backgroundColor: bgColor }
+                      : {
+                          backgroundColor: "#ffffff",
+                          backgroundImage:
+                            "linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%)",
+                          backgroundSize: "16px 16px",
+                          backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0px",
+                        }
+                  }
                 />
               ) : (
                 <div className="flex h-52 items-center justify-center rounded-[16px] border border-dashed border-[#2A2A2A]/15 text-xs text-[#2A2A2A]/55">

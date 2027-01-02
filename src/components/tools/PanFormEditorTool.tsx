@@ -15,14 +15,14 @@ import {
   Lock,
   Maximize2,
   Minimize2,
-  Minus,
   PenTool,
-  Plus,
   RotateCcw,
   RotateCw,
   Trash2,
   Unlock,
   Wand2,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import type { ToolItem } from "@/lib/tools";
 import { ToolShell } from "@/components/ToolShell";
@@ -144,6 +144,7 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
   const [pagePreviewUrl, setPagePreviewUrl] = useState<string | null>(null);
   const [pageCount, setPageCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
+  const [zoom, setZoom] = useState(1.0);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   const [items, setItems] = useState<PanPlacedItem[]>([]);
@@ -291,7 +292,7 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
     patch: Partial<
       Pick<
         PanPlacedItem,
-        "x" | "y" | "w" | "h" | "rotation" | "locked" | "cropX" | "cropY" | "cropRatio" | "removeBg" | "bgThreshold"
+        "label" | "x" | "y" | "w" | "h" | "rotation" | "locked" | "cropX" | "cropY" | "cropRatio" | "removeBg" | "bgThreshold"
       >
     >
   ) => {
@@ -499,9 +500,13 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
           {selectedItem ? (
             <div className="space-y-3 rounded-[18px] bg-[#E6FAEC]/70 p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#1D5C30]">
-                  Edit: {selectedItem.label}
-                </span>
+                <input
+                  type="text"
+                  value={selectedItem.label}
+                  onChange={(e) => updateSelectedItem({ label: e.target.value })}
+                  aria-label="Rename item"
+                  className="h-7 w-32 rounded-full border border-[#39DA68]/40 bg-white px-2.5 text-[11px] font-bold text-[#1D5C30]"
+                />
                 <div className="flex items-center gap-2">
                   {pageCount > 1 && (
                     <button
@@ -565,7 +570,7 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
                       }
                       className="inline-flex h-7 items-center gap-1 rounded-full border border-[#2A2A2A]/15 bg-white px-2.5 text-[11px] font-bold"
                     >
-                      <Minus className="h-3 w-3" /> Smaller
+                      <ZoomOut className="h-3 w-3" /> Zoom Out
                     </button>
                     <button
                       type="button"
@@ -577,7 +582,7 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
                       }
                       className="inline-flex h-7 items-center gap-1 rounded-full bg-[#39DA68] px-2.5 text-[11px] font-bold text-[#142619]"
                     >
-                      <Plus className="h-3 w-3" /> Bigger
+                      <ZoomIn className="h-3 w-3" /> Zoom In
                     </button>
                   </div>
                 </div>
@@ -877,7 +882,26 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
               <span className="text-xs font-bold text-[#12E6A8]">
                 PAN Form Studio — Drag Photo or Signature to Adjust
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.max(0.7, +(z - 0.15).toFixed(2)))}
+                  className="inline-flex h-7 items-center gap-1 rounded bg-white/10 px-2 text-[11px] font-semibold"
+                  title="Zoom Out"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" /> Zoom Out
+                </button>
+                <span className="text-[11px] font-semibold text-white/80">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.min(2.0, +(z + 0.15).toFixed(2)))}
+                  className="inline-flex h-7 items-center gap-1 rounded bg-white/10 px-2 text-[11px] font-semibold"
+                  title="Zoom In"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" /> Zoom In
+                </button>
                 {pageCount > 1 && (
                   <div className="flex items-center gap-1">
                     <button
@@ -927,7 +951,8 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
               <div
                 ref={stageRef}
                 onPointerDown={() => setSelectedId(null)}
-                className="relative mx-auto w-full max-w-[760px] select-none overflow-hidden rounded-lg bg-white shadow-2xl"
+                style={{ width: `${Math.round(760 * zoom)}px` }}
+                className="relative mx-auto max-w-none select-none overflow-hidden rounded-lg bg-white shadow-2xl"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
