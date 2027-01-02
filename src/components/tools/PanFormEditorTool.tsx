@@ -138,6 +138,8 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
 
   const [items, setItems] = useState<PanPlacedItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [savedPhoto, setSavedPhoto] = useState<PanPlacedItem | null>(null);
+  const [savedSignature, setSavedSignature] = useState<PanPlacedItem | null>(null);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const [dragState, setDragState] = useState<{
@@ -237,8 +239,36 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
       const fullItem: PanPlacedItem = { ...base, processedDataUrl };
       setItems((prev) => [...prev, fullItem]);
       setSelectedId(fullItem.id);
+      if (kind === "photo") setSavedPhoto(fullItem);
+      else setSavedSignature(fullItem);
     };
     reader.readAsDataURL(file);
+  };
+
+  const placeSavedAsset = (asset: PanPlacedItem, targetPage = currentPage) => {
+    const clone: PanPlacedItem = {
+      ...asset,
+      id: `${asset.kind}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      page: targetPage,
+    };
+    setItems((prev) => [...prev, clone]);
+    setSelectedId(clone.id);
+  };
+
+  const copySelectedToAllPages = () => {
+    if (!selectedItem || pageCount <= 1) return;
+    const newClones: PanPlacedItem[] = [];
+    for (let p = 1; p <= pageCount; p++) {
+      if (p === selectedItem.page) continue;
+      newClones.push({
+        ...selectedItem,
+        id: `${selectedItem.kind}-${p}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        page: p,
+      });
+    }
+    if (newClones.length > 0) {
+      setItems((prev) => [...prev, ...newClones]);
+    }
   };
 
   const updateSelectedItem = async (
@@ -262,11 +292,12 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
       ? await processAssetImage(updated)
       : updated.processedDataUrl;
 
+    const updatedItem = { ...updated, processedDataUrl };
     setItems((prev) =>
-      prev.map((it) =>
-        it.id === selectedItem.id ? { ...updated, processedDataUrl } : it
-      )
+      prev.map((it) => (it.id === selectedItem.id ? updatedItem : it))
     );
+    if (updatedItem.kind === "photo") setSavedPhoto(updatedItem);
+    else setSavedSignature(updatedItem);
   };
 
   const handleProcess = async () => {
@@ -418,26 +449,65 @@ export function PanFormEditorTool({ tool }: { tool: ToolItem }) {
                 />
               </label>
             </div>
+
+            {(savedPhoto || savedSignature) && (
+              <div className="space-y-1.5 border-t border-[#2A2A2A]/10 pt-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-[#2A2A2A]/65">
+                  Reuse on Page {currentPage} (No Re-upload)
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {savedPhoto && (
+                    <button
+                      type="button"
+                      onClick={() => placeSavedAsset(savedPhoto, currentPage)}
+                      className="rounded-full border border-[#39DA68] bg-[#E6FAEC] px-3 py-1 text-[11px] font-semibold text-[#1D5C30]"
+                    >
+                      + Place Saved Photo
+                    </button>
+                  )}
+                  {savedSignature && (
+                    <button
+                      type="button"
+                      onClick={() => placeSavedAsset(savedSignature, currentPage)}
+                      className="rounded-full border border-[#39DA68] bg-[#E6FAEC] px-3 py-1 text-[11px] font-semibold text-[#1D5C30]"
+                    >
+                      + Place Saved Signature
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Selected Photo / Signature Rotate, Crop & BG Removal */}
           {selectedItem ? (
             <div className="space-y-3 rounded-[18px] bg-[#E6FAEC]/70 p-3.5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#1D5C30]">
                   Edit: {selectedItem.label}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setItems((prev) => prev.filter((i) => i.id !== selectedItem.id));
-                    setSelectedId(null);
-                  }}
-                  className="text-red-600 hover:text-red-700"
-                  title="Delete item"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                  {pageCount > 1 && (
+                    <button
+                      type="button"
+                      onClick={copySelectedToAllPages}
+                      className="rounded-full border border-[#39DA68] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#1D5C30]"
+                    >
+                      Copy to All {pageCount} Pages
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setItems((prev) => prev.filter((i) => i.id !== selectedItem.id));
+                      setSelectedId(null);
+                    }}
+                    className="text-red-600 hover:text-red-700"
+                    title="Delete item"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               {/* Size */}
