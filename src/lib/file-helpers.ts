@@ -185,6 +185,17 @@ export async function loadPdfJs() {
   return pdfjs;
 }
 
+export function getPdfDocumentOptions(data: ArrayBuffer | Uint8Array) {
+  return {
+    data,
+    cMapUrl: "/pdfjs/cmaps/",
+    cMapPacked: true,
+    standardFontDataUrl: "/pdfjs/standard_fonts/",
+    wasmUrl: "/pdfjs/wasm/",
+    iccUrl: "/pdfjs/iccs/",
+  };
+}
+
 /**
  * Encodes a canvas first frame into a valid single-frame GIF89a Blob
  * using a 6x6x6 RGB color cube (216 colors) and uncompressed LZW blocks.

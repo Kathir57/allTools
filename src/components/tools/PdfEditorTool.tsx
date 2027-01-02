@@ -26,7 +26,12 @@ import {
 } from "lucide-react";
 import type { ToolItem } from "@/lib/tools";
 import { ToolShell } from "@/components/ToolShell";
-import { downloadBlob, loadPdfJs, stripExtension } from "@/lib/file-helpers";
+import {
+  downloadBlob,
+  getPdfDocumentOptions,
+  loadPdfJs,
+  stripExtension,
+} from "@/lib/file-helpers";
 
 type EditorTool =
   | "edit-text"
@@ -312,8 +317,9 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
     existingSpans?: PdfTextSpan[]
   ) => {
     const pdfjs = await loadPdfJs();
-    const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() })
-      .promise;
+    const doc = await pdfjs.getDocument(
+      getPdfDocumentOptions(await file.arrayBuffer())
+    ).promise;
     setPageCount(doc.numPages);
     const clamped = Math.min(Math.max(1, pageNum), doc.numPages);
     setCurrentPage(clamped);
@@ -328,6 +334,8 @@ export function PdfEditorTool({ tool }: { tool: ToolItem }) {
     canvas.height = viewport.height;
     const ctx = canvas.getContext("2d");
     if (ctx) {
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: ctx, viewport, canvas }).promise;
     }
     setPagePreviewUrl(canvas.toDataURL("image/png"));
